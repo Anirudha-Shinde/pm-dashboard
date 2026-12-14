@@ -1,0 +1,1724 @@
+<!DOCTYPE html>
+<html lang="en" class="antialiased">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chronos — Interactive Timeline</title>
+  <!-- Inter Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    /* Custom Scrollbars for sleek, unobtrusive appearance */
+    .timeline-scroll::-webkit-scrollbar {
+      width: 10px;
+      height: 10px;
+    }
+    .timeline-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .timeline-scroll::-webkit-scrollbar-thumb {
+      background-color: rgba(148, 163, 184, 0.35);
+      border-radius: 9999px;
+      border: 2px solid transparent;
+      background-clip: content-box;
+    }
+    .timeline-scroll::-webkit-scrollbar-thumb:hover {
+      background-color: rgba(148, 163, 184, 0.6);
+    }
+    .dark .timeline-scroll::-webkit-scrollbar-thumb {
+      background-color: rgba(100, 116, 139, 0.4);
+    }
+    .dark .timeline-scroll::-webkit-scrollbar-thumb:hover {
+      background-color: rgba(148, 163, 184, 0.65);
+    }
+
+    /* Grab / Grabbing cursor for panning */
+    .cursor-grab { cursor: grab; }
+    .cursor-grabbing { cursor: grabbing; user-select: none; }
+
+    /* Smooth drawer & modal transitions */
+    .drawer-backdrop {
+      transition: opacity 0.2s ease;
+    }
+    .drawer-panel {
+      transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    /* Event hover elevation */
+    .event-item {
+      transition: transform 0.14s ease, box-shadow 0.14s ease, filter 0.14s ease;
+    }
+    .event-item:hover {
+      transform: translateY(-1px);
+      filter: brightness(1.03);
+      z-index: 25 !important;
+    }
+
+    /* Milestone badge hover */
+    .milestone-badge {
+      transition: transform 0.14s ease, box-shadow 0.14s ease;
+    }
+    .milestone-badge:hover {
+      transform: translateY(-1px) scale(1.02);
+      z-index: 35 !important;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 h-screen flex flex-col overflow-hidden selection:bg-indigo-500/20">
+
+  <!-- ==================== TOP TOOLBAR ==================== -->
+  <header class="shrink-0 border-b border-slate-200/80 dark:border-slate-800/80 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md z-40">
+    <div class="px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+
+      <!-- Left: Brand + Search + Filter -->
+      <div class="flex items-center gap-2.5 flex-wrap">
+        <div class="flex items-center gap-2 pr-1">
+          <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center text-white shadow-sm shadow-indigo-500/25">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 12h18M7 6h6M11 18h8"/>
+              <circle cx="7" cy="6" r="1.5" fill="currentColor"/>
+              <circle cx="11" cy="18" r="1.5" fill="currentColor"/>
+            </svg>
+          </div>
+          <div class="leading-tight">
+            <h1 class="text-sm font-semibold tracking-tight text-slate-900 dark:text-white">Chronos</h1>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400 hidden sm:block" id="itemCountLabel">0 items</p>
+          </div>
+        </div>
+
+        <div class="h-5 w-px bg-slate-200 dark:bg-slate-800 hidden sm:block"></div>
+
+        <!-- Search Input -->
+        <div class="relative">
+          <svg class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+          </svg>
+          <input
+            id="searchInput"
+            type="text"
+            placeholder="Search timeline..."
+            class="w-36 sm:w-48 pl-8 pr-7 py-1.5 text-xs rounded-lg bg-slate-100/80 dark:bg-slate-800/80 border border-transparent focus:border-indigo-500/50 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 transition"
+          />
+          <button id="clearSearchBtn" class="hidden absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200" title="Clear search">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+
+        <!-- Type Filter Segmented Control -->
+        <div class="inline-flex items-center p-0.5 rounded-lg bg-slate-100 dark:bg-slate-800/90 text-xs font-medium" role="group" aria-label="Filter items">
+          <button data-filter="all" class="filter-btn px-2.5 py-1 rounded-md transition bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm">All</button>
+          <button data-filter="event" class="filter-btn px-2.5 py-1 rounded-md transition text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white">Events</button>
+          <button data-filter="milestone" class="filter-btn px-2.5 py-1 rounded-md transition text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white">Milestones</button>
+        </div>
+      </div>
+
+      <!-- Center/Right: Zoom, Navigation, Data Actions, Add Button -->
+      <div class="flex items-center gap-2 flex-wrap">
+
+        <!-- Zoom Presets & +/- -->
+        <div class="inline-flex items-center rounded-lg bg-slate-100 dark:bg-slate-800/90 p-0.5 text-xs font-medium">
+          <button id="zoomOutBtn" class="p-1.5 rounded-md text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 transition" title="Zoom Out">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14"/></svg>
+          </button>
+          <div class="hidden md:inline-flex items-center">
+            <button data-zoom="day" class="zoom-btn px-2 py-1 rounded-md transition text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white">Day</button>
+            <button data-zoom="week" class="zoom-btn px-2 py-1 rounded-md transition text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white">Week</button>
+            <button data-zoom="month" class="zoom-btn px-2 py-1 rounded-md transition text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white">Month</button>
+            <button data-zoom="quarter" class="zoom-btn px-2 py-1 rounded-md transition text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white">Quarter</button>
+            <button data-zoom="year" class="zoom-btn px-2 py-1 rounded-md transition text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white">Year</button>
+          </div>
+          <span id="mobileZoomLabel" class="md:hidden px-2 text-xs text-slate-700 dark:text-slate-200 capitalize">Week</span>
+          <button id="zoomInBtn" class="p-1.5 rounded-md text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 transition" title="Zoom In">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+          </button>
+        </div>
+
+        <!-- Jump to Today & Fit All -->
+        <div class="inline-flex items-center gap-1">
+          <button id="todayBtn" class="px-2.5 py-1.5 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/80 text-slate-700 dark:text-slate-200 transition" title="Scroll to Today">
+            Today
+          </button>
+          <button id="fitAllBtn" class="px-2.5 py-1.5 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/80 text-slate-700 dark:text-slate-200 transition" title="Fit all events in view">
+            Fit All
+          </button>
+        </div>
+
+        <!-- Data Menu Dropdown -->
+        <div class="relative">
+          <button id="dataMenuBtn" class="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/80 text-slate-600 dark:text-slate-300 transition" title="Data & Settings">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>
+            </svg>
+          </button>
+          <div id="dataMenuDropdown" class="hidden absolute right-0 mt-1.5 w-48 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl py-1.5 z-50 text-xs">
+            <button id="exportJsonBtn" class="w-full px-3.5 py-2 text-left flex items-center gap-2.5 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition">
+              <svg class="w-3.5 h-3.5 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              Export JSON
+            </button>
+            <button id="importJsonBtn" class="w-full px-3.5 py-2 text-left flex items-center gap-2.5 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition">
+              <svg class="w-3.5 h-3.5 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+              Import JSON
+            </button>
+            <button id="loadDemoBtn" class="w-full px-3.5 py-2 text-left flex items-center gap-2.5 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition">
+              <svg class="w-3.5 h-3.5 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+              Load Demo Data
+            </button>
+            <div class="my-1 border-t border-slate-200 dark:border-slate-800"></div>
+            <button id="clearAllBtn" class="w-full px-3.5 py-2 text-left flex items-center gap-2.5 hover:bg-rose-50 dark:hover:bg-rose-950/50 text-rose-600 dark:text-rose-400 transition">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+              Clear All Items
+            </button>
+          </div>
+          <input id="importFileInput" type="file" accept=".json,application/json" class="hidden" />
+        </div>
+
+        <!-- Theme Toggle -->
+        <button id="themeToggleBtn" class="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/80 text-slate-600 dark:text-slate-300 transition" title="Toggle Dark Mode">
+          <svg id="sunIcon" class="w-4 h-4 hidden dark:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+          <svg id="moonIcon" class="w-4 h-4 block dark:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+        </button>
+
+        <!-- Primary CTA: Add Event / Milestone -->
+        <button id="addBtn" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white shadow-sm shadow-indigo-600/20 transition">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
+          <span>Add Item</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== MAIN TIMELINE VIEWPORT ==================== -->
+  <main class="flex-1 relative overflow-hidden flex flex-col">
+    <!-- Scrollable Container -->
+    <div id="timelineViewport" class="timeline-scroll flex-1 overflow-auto relative cursor-grab bg-slate-50/70 dark:bg-slate-950">
+      <!-- Inner Canvas sized dynamically by JS -->
+      <div id="timelineCanvas" class="relative min-h-full select-none">
+
+        <!-- Sticky Top Header: Date Ruler + Milestone Strip -->
+        <div id="stickyHeader" class="sticky top-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 shadow-[0_1px_3px_rgba(0,0,0,0.03)]">
+          <!-- Major Tier (Year / Month) -->
+          <div id="majorTicksLayer" class="relative h-7 border-b border-slate-100 dark:border-slate-800/80 overflow-hidden"></div>
+          <!-- Minor Tier (Day / Week / Month) -->
+          <div id="minorTicksLayer" class="relative h-7 overflow-hidden"></div>
+          <!-- Milestone Strip -->
+          <div id="milestoneStripLayer" class="relative h-10 bg-slate-50/80 dark:bg-slate-900/60 border-t border-slate-200/70 dark:border-slate-800/70 overflow-visible">
+            <div class="sticky left-3 top-2.5 inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 pointer-events-none select-none z-10">
+              <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>
+              <span>Milestones</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Body Area: Gridlines, Today Line, Milestone Vertical Lines, Events Lanes -->
+        <div id="timelineBody" class="relative">
+          <div id="gridLayer" class="absolute inset-0 pointer-events-none"></div>
+          <div id="milestoneLinesLayer" class="absolute inset-0 pointer-events-none z-10"></div>
+          <div id="todayLineLayer" class="absolute inset-0 pointer-events-none z-15"></div>
+          <div id="eventsLayer" class="relative z-20 pt-5 pb-16"></div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- Empty State Overlay (when no items match or timeline is empty) -->
+    <div id="emptyState" class="hidden absolute inset-0 top-28 flex items-center justify-center pointer-events-none z-20">
+      <div class="pointer-events-auto text-center max-w-sm px-6 py-8 rounded-2xl bg-white/90 dark:bg-slate-900/90 backdrop-blur border border-slate-200 dark:border-slate-800 shadow-lg">
+        <div class="w-11 h-11 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center mx-auto mb-3">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+        </div>
+        <h3 id="emptyStateTitle" class="text-sm font-semibold text-slate-900 dark:text-white">No timeline items yet</h3>
+        <p id="emptyStateDesc" class="text-xs text-slate-500 dark:text-slate-400 mt-1 mb-4">Add your first event or milestone to start mapping your schedule.</p>
+        <button id="emptyAddBtn" class="px-3.5 py-2 text-xs font-semibold rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white transition">
+          + Add Event or Milestone
+        </button>
+      </div>
+    </div>
+
+    <!-- Subtle Bottom Hint Bar -->
+    <div class="shrink-0 px-4 py-1.5 border-t border-slate-200/70 dark:border-slate-800/70 bg-white/80 dark:bg-slate-900/80 text-[11px] text-slate-500 dark:text-slate-400 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-3 truncate">
+        <span>Drag canvas to pan</span>
+        <span class="hidden sm:inline">&bull;</span>
+        <span class="hidden sm:inline">Click any event or milestone to edit</span>
+      </div>
+      <div id="visibleRangeLabel" class="font-medium text-slate-600 dark:text-slate-300 shrink-0"></div>
+    </div>
+  </main>
+
+  <!-- ==================== FLOATING TOOLTIP ==================== -->
+  <div id="tooltip" class="hidden fixed z-50 pointer-events-none max-w-xs rounded-xl bg-slate-900/95 dark:bg-slate-800/95 text-white px-3.5 py-2.5 shadow-xl border border-slate-700/60 backdrop-blur-sm text-xs">
+    <div class="flex items-center gap-2 font-semibold text-white" id="tooltipTitle"></div>
+    <div class="text-slate-300 mt-1 flex items-center gap-1.5" id="tooltipDates"></div>
+    <div class="text-slate-400 mt-1.5 text-[11px] leading-relaxed hidden border-t border-slate-700/70 pt-1.5" id="tooltipNotes"></div>
+  </div>
+
+  <!-- ==================== SLIDE-OVER DRAWER (ADD / EDIT) ==================== -->
+  <div id="drawerBackdrop" class="hidden fixed inset-0 z-50 bg-slate-900/40 dark:bg-black/60 backdrop-blur-[2px] drawer-backdrop opacity-0">
+    <div id="drawerPanel" class="fixed right-0 top-0 bottom-0 w-full max-w-md bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col drawer-panel translate-x-full">
+
+      <!-- Drawer Header -->
+      <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <div>
+          <h2 id="drawerTitle" class="text-base font-semibold text-slate-900 dark:text-white">Add Timeline Item</h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Create an event range, point-in-time event, or milestone.</p>
+        </div>
+        <button id="closeDrawerBtn" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <!-- Drawer Form Body -->
+      <form id="itemForm" class="flex-1 overflow-y-auto p-5 space-y-5">
+        <input type="hidden" id="itemId" />
+
+        <!-- Item Type Toggle -->
+        <div>
+          <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">Item Type</label>
+          <div class="grid grid-cols-2 gap-2 p-1 rounded-xl bg-slate-100 dark:bg-slate-800">
+            <button type="button" data-type="event" class="type-toggle-btn py-2 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-2 transition bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="8" width="18" height="8" rx="3"/></svg>
+              Event
+            </button>
+            <button type="button" data-type="milestone" class="type-toggle-btn py-2 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-2 transition text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>
+              Milestone
+            </button>
+          </div>
+        </div>
+
+        <!-- Title -->
+        <div>
+          <label for="itemTitle" class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">Title <span class="text-rose-500">*</span></label>
+          <input
+            id="itemTitle"
+            type="text"
+            required
+            maxlength="80"
+            placeholder="e.g. Design System Rollout or Milestone 1 Reached"
+            class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/70 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition"
+          />
+        </div>
+
+        <!-- Dates -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="itemStartDate" id="startDateLabel" class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">Start Date <span class="text-rose-500">*</span></label>
+            <input
+              id="itemStartDate"
+              type="date"
+              required
+              class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/70 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition"
+            />
+          </div>
+          <div id="endDateContainer">
+            <div class="flex items-center justify-between mb-1.5">
+              <label for="itemEndDate" class="block text-xs font-medium text-slate-700 dark:text-slate-300">End Date <span class="text-slate-400 font-normal">(optional)</span></label>
+              <button type="button" id="clearEndDateBtn" class="text-[11px] text-indigo-600 dark:text-indigo-400 hover:underline hidden">Clear</button>
+            </div>
+            <input
+              id="itemEndDate"
+              type="date"
+              class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/70 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition"
+            />
+          </div>
+        </div>
+        <p id="dateErrorMsg" class="hidden text-xs text-rose-500 -mt-3">End date cannot be earlier than start date.</p>
+
+        <!-- Color Picker -->
+        <div>
+          <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-2">Accent Color</label>
+          <div id="colorPickerGrid" class="flex items-center gap-2.5 flex-wrap"></div>
+        </div>
+
+        <!-- Icon Picker -->
+        <div>
+          <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-2">Icon</label>
+          <div id="iconPickerGrid" class="grid grid-cols-6 gap-2"></div>
+        </div>
+
+        <!-- Notes -->
+        <div>
+          <label for="itemNotes" class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">Notes <span class="text-slate-400 font-normal">(optional)</span></label>
+          <textarea
+            id="itemNotes"
+            rows="3"
+            placeholder="Add context, deliverables, or key details..."
+            class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/70 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition resize-none"
+          ></textarea>
+        </div>
+      </form>
+
+      <!-- Drawer Footer -->
+      <div class="px-5 py-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/80 flex items-center justify-between gap-3">
+        <button id="deleteItemBtn" type="button" class="hidden px-3 py-2 text-xs font-semibold rounded-xl text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition">
+          Delete
+        </button>
+        <div class="flex items-center gap-2 ml-auto">
+          <button id="cancelDrawerBtn" type="button" class="px-4 py-2 text-xs font-semibold rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+            Cancel
+          </button>
+          <button id="saveItemBtn" type="submit" form="itemForm" class="px-4 py-2 text-xs font-semibold rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm shadow-indigo-600/20 transition">
+            Save Item
+          </button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ==================== CONFIRMATION MODAL ==================== -->
+  <div id="confirmModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-[2px]">
+    <div class="w-full max-w-sm rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-5">
+      <h3 id="confirmTitle" class="text-sm font-semibold text-slate-900 dark:text-white">Confirm Action</h3>
+      <p id="confirmMessage" class="text-xs text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed"></p>
+      <div class="mt-5 flex items-center justify-end gap-2">
+        <button id="confirmCancelBtn" class="px-3.5 py-2 text-xs font-semibold rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">Cancel</button>
+        <button id="confirmOkBtn" class="px-3.5 py-2 text-xs font-semibold rounded-xl bg-rose-600 hover:bg-rose-700 text-white transition">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== TOAST NOTIFICATION ==================== -->
+  <div id="toast" class="hidden fixed bottom-10 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-xl bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-xs font-medium shadow-xl transition"></div>
+
+  <!-- ==================== APPLICATION SCRIPT ==================== -->
+  <script>
+    (function () {
+      'use strict';
+
+      /* =========================================================================
+         1. CONSTANTS, PALETTE & SVG ICONS
+         ========================================================================= */
+      const STORAGE_KEY = 'chronos_timeline_items_v1';
+      const THEME_KEY = 'chronos_timeline_theme_v1';
+      const MS_PER_DAY = 86400000;
+
+      // Curated harmonious color palette
+      const COLORS = {
+        indigo: {
+          name: 'Indigo',
+          swatch: 'bg-indigo-500',
+          bar: 'bg-indigo-500/15 dark:bg-indigo-500/25 border-indigo-500/40 text-indigo-900 dark:text-indigo-100',
+          iconBg: 'bg-indigo-500 text-white',
+          milestoneLine: 'border-indigo-500/70',
+          milestoneBadge: 'bg-indigo-600 text-white border-indigo-500 shadow-indigo-500/25',
+          diamond: 'bg-indigo-500 ring-indigo-500/30',
+        },
+        emerald: {
+          name: 'Emerald',
+          swatch: 'bg-emerald-500',
+          bar: 'bg-emerald-500/15 dark:bg-emerald-500/25 border-emerald-500/40 text-emerald-900 dark:text-emerald-100',
+          iconBg: 'bg-emerald-500 text-white',
+          milestoneLine: 'border-emerald-500/70',
+          milestoneBadge: 'bg-emerald-600 text-white border-emerald-500 shadow-emerald-500/25',
+          diamond: 'bg-emerald-500 ring-emerald-500/30',
+        },
+        amber: {
+          name: 'Amber',
+          swatch: 'bg-amber-500',
+          bar: 'bg-amber-500/15 dark:bg-amber-500/25 border-amber-500/45 text-amber-950 dark:text-amber-100',
+          iconBg: 'bg-amber-500 text-white',
+          milestoneLine: 'border-amber-500/75',
+          milestoneBadge: 'bg-amber-500 text-white border-amber-400 shadow-amber-500/25',
+          diamond: 'bg-amber-500 ring-amber-500/30',
+        },
+        rose: {
+          name: 'Rose',
+          swatch: 'bg-rose-500',
+          bar: 'bg-rose-500/15 dark:bg-rose-500/25 border-rose-500/40 text-rose-950 dark:text-rose-100',
+          iconBg: 'bg-rose-500 text-white',
+          milestoneLine: 'border-rose-500/70',
+          milestoneBadge: 'bg-rose-600 text-white border-rose-500 shadow-rose-500/25',
+          diamond: 'bg-rose-500 ring-rose-500/30',
+        },
+        sky: {
+          name: 'Sky',
+          swatch: 'bg-sky-500',
+          bar: 'bg-sky-500/15 dark:bg-sky-500/25 border-sky-500/40 text-sky-950 dark:text-sky-100',
+          iconBg: 'bg-sky-500 text-white',
+          milestoneLine: 'border-sky-500/70',
+          milestoneBadge: 'bg-sky-600 text-white border-sky-500 shadow-sky-500/25',
+          diamond: 'bg-sky-500 ring-sky-500/30',
+        },
+        violet: {
+          name: 'Violet',
+          swatch: 'bg-violet-500',
+          bar: 'bg-violet-500/15 dark:bg-violet-500/25 border-violet-500/40 text-violet-950 dark:text-violet-100',
+          iconBg: 'bg-violet-500 text-white',
+          milestoneLine: 'border-violet-500/70',
+          milestoneBadge: 'bg-violet-600 text-white border-violet-500 shadow-violet-500/25',
+          diamond: 'bg-violet-500 ring-violet-500/30',
+        },
+        teal: {
+          name: 'Teal',
+          swatch: 'bg-teal-500',
+          bar: 'bg-teal-500/15 dark:bg-teal-500/25 border-teal-500/40 text-teal-950 dark:text-teal-100',
+          iconBg: 'bg-teal-500 text-white',
+          milestoneLine: 'border-teal-500/70',
+          milestoneBadge: 'bg-teal-600 text-white border-teal-500 shadow-teal-500/25',
+          diamond: 'bg-teal-500 ring-teal-500/30',
+        },
+      };
+
+      // Clean inline SVG Icons
+      const ICONS = {
+        rocket: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/></svg>',
+        sparkles: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg>',
+        flag: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>',
+        code: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>',
+        target: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>',
+        calendar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>',
+        trophy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>',
+        lightbulb: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg>',
+        check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>',
+        wrench: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>',
+        globe: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>',
+        layers: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>',
+        diamond: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.7 10.3a2.41 2.41 0 0 0 0 3.41l7.59 7.59a2.41 2.41 0 0 0 3.41 0l7.59-7.59a2.41 2.41 0 0 0 0-3.41l-7.59-7.59a2.41 2.41 0 0 0-3.41 0Z"/></svg>',
+        star: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>',
+      };
+
+      const EVENT_ICONS = ['rocket', 'sparkles', 'flag', 'code', 'target', 'calendar', 'trophy', 'lightbulb', 'check', 'wrench', 'globe', 'layers'];
+      const MILESTONE_ICONS = ['flag', 'diamond', 'star', 'trophy', 'target', 'sparkles'];
+
+      // Zoom Presets: pixels per day
+      const ZOOM_LEVELS = {
+        day:     { pxPerDay: 64,  label: 'Day' },
+        week:    { pxPerDay: 24,  label: 'Week' },
+        month:   { pxPerDay: 9,   label: 'Month' },
+        quarter: { pxPerDay: 3.6, label: 'Quarter' },
+        year:    { pxPerDay: 1.3, label: 'Year' },
+      };
+      const ZOOM_ORDER = ['year', 'quarter', 'month', 'week', 'day'];
+
+      /* =========================================================================
+         2. DATE UTILITIES (UTC-safe YYYY-MM-DD handling)
+         ========================================================================= */
+      function parseDate(str) {
+        if (!str) return null;
+        const [y, m, d] = str.split('-').map(Number);
+        return new Date(Date.UTC(y, m - 1, d));
+      }
+
+      function formatDateISO(date) {
+        const y = date.getUTCFullYear();
+        const m = String(date.getUTCMonth() + 1).padStart(2, '0');
+        const d = String(date.getUTCDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+
+      function getTodayUTC() {
+        const now = new Date();
+        return new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
+      }
+
+      function addDays(date, days) {
+        return new Date(date.getTime() + days * MS_PER_DAY);
+      }
+
+      function diffDays(a, b) {
+        return Math.round((b.getTime() - a.getTime()) / MS_PER_DAY);
+      }
+
+      function formatDisplayDate(str) {
+        const d = parseDate(str);
+        if (!d) return '';
+        return d.toLocaleDateString('en-US', {
+          month: 'short',
+          day: 'numeric',
+          year: 'numeric',
+          timeZone: 'UTC',
+        });
+      }
+
+      /* =========================================================================
+         3. STARTER DEMO DATASET
+         ========================================================================= */
+      function buildDemoData() {
+        const today = getTodayUTC();
+        const d = (offset) => formatDateISO(addDays(today, offset));
+        return [
+          {
+            id: 'demo-1',
+            type: 'event',
+            title: 'Discovery & Architecture',
+            startDate: d(-14),
+            endDate: d(-3),
+            color: 'indigo',
+            icon: 'lightbulb',
+            notes: 'Technical RFCs, user interviews, and core system architecture sign-off.',
+          },
+          {
+            id: 'demo-2',
+            type: 'event',
+            title: 'Design System & UI Kit',
+            startDate: d(-8),
+            endDate: d(4),
+            color: 'violet',
+            icon: 'layers',
+            notes: 'Component tokens, dark mode palette, and interactive prototypes.',
+          },
+          {
+            id: 'demo-3',
+            type: 'event',
+            title: 'Core API Kickoff',
+            startDate: d(-2),
+            endDate: '',
+            color: 'sky',
+            icon: 'code',
+            notes: 'Start-only event marker for backend sprint kickoff.',
+          },
+          {
+            id: 'demo-4',
+            type: 'event',
+            title: 'Frontend Implementation',
+            startDate: d(1),
+            endDate: d(16),
+            color: 'emerald',
+            icon: 'wrench',
+            notes: 'Building the interactive canvas, lane packing, and persistence layer.',
+          },
+          {
+            id: 'demo-5',
+            type: 'event',
+            title: 'Public Beta Launch',
+            startDate: d(20),
+            endDate: d(28),
+            color: 'amber',
+            icon: 'rocket',
+            notes: 'Gradual rollout to early adopters with telemetry and feedback loop.',
+          },
+          {
+            id: 'demo-m1',
+            type: 'milestone',
+            title: 'Milestone 1 Reached',
+            startDate: d(5),
+            endDate: '',
+            color: 'rose',
+            icon: 'flag',
+            notes: 'Design freeze and core prototype approved by stakeholders.',
+          },
+          {
+            id: 'demo-m2',
+            type: 'milestone',
+            title: 'v1.0 Release',
+            startDate: d(24),
+            endDate: '',
+            color: 'teal',
+            icon: 'trophy',
+            notes: 'Production release ready for general availability.',
+          },
+        ];
+      }
+
+      /* =========================================================================
+         4. APPLICATION STATE
+         ========================================================================= */
+      const state = {
+        items: [],
+        zoom: 'week',
+        filter: 'all', // 'all' | 'event' | 'milestone'
+        search: '',
+        minDate: null,
+        maxDate: null,
+        totalDays: 0,
+        // Drawer form state
+        formType: 'event',
+        formColor: 'indigo',
+        formIcon: 'rocket',
+        editingId: null,
+      };
+
+      /* =========================================================================
+         5. DOM REFERENCES
+         ========================================================================= */
+      const els = {
+        viewport: document.getElementById('timelineViewport'),
+        canvas: document.getElementById('timelineCanvas'),
+        majorTicks: document.getElementById('majorTicksLayer'),
+        minorTicks: document.getElementById('minorTicksLayer'),
+        milestoneStrip: document.getElementById('milestoneStripLayer'),
+        body: document.getElementById('timelineBody'),
+        gridLayer: document.getElementById('gridLayer'),
+        milestoneLines: document.getElementById('milestoneLinesLayer'),
+        todayLine: document.getElementById('todayLineLayer'),
+        eventsLayer: document.getElementById('eventsLayer'),
+        itemCountLabel: document.getElementById('itemCountLabel'),
+        visibleRangeLabel: document.getElementById('visibleRangeLabel'),
+        emptyState: document.getElementById('emptyState'),
+        emptyStateTitle: document.getElementById('emptyStateTitle'),
+        emptyStateDesc: document.getElementById('emptyStateDesc'),
+        searchInput: document.getElementById('searchInput'),
+        clearSearchBtn: document.getElementById('clearSearchBtn'),
+        mobileZoomLabel: document.getElementById('mobileZoomLabel'),
+        tooltip: document.getElementById('tooltip'),
+        tooltipTitle: document.getElementById('tooltipTitle'),
+        tooltipDates: document.getElementById('tooltipDates'),
+        tooltipNotes: document.getElementById('tooltipNotes'),
+        // Drawer
+        drawerBackdrop: document.getElementById('drawerBackdrop'),
+        drawerPanel: document.getElementById('drawerPanel'),
+        drawerTitle: document.getElementById('drawerTitle'),
+        itemForm: document.getElementById('itemForm'),
+        itemId: document.getElementById('itemId'),
+        itemTitle: document.getElementById('itemTitle'),
+        itemStartDate: document.getElementById('itemStartDate'),
+        itemEndDate: document.getElementById('itemEndDate'),
+        startDateLabel: document.getElementById('startDateLabel'),
+        endDateContainer: document.getElementById('endDateContainer'),
+        clearEndDateBtn: document.getElementById('clearEndDateBtn'),
+        dateErrorMsg: document.getElementById('dateErrorMsg'),
+        colorPickerGrid: document.getElementById('colorPickerGrid'),
+        iconPickerGrid: document.getElementById('iconPickerGrid'),
+        itemNotes: document.getElementById('itemNotes'),
+        deleteItemBtn: document.getElementById('deleteItemBtn'),
+        // Data menu
+        dataMenuBtn: document.getElementById('dataMenuBtn'),
+        dataMenuDropdown: document.getElementById('dataMenuDropdown'),
+        importFileInput: document.getElementById('importFileInput'),
+        // Confirm Modal
+        confirmModal: document.getElementById('confirmModal'),
+        confirmTitle: document.getElementById('confirmTitle'),
+        confirmMessage: document.getElementById('confirmMessage'),
+        confirmCancelBtn: document.getElementById('confirmCancelBtn'),
+        confirmOkBtn: document.getElementById('confirmOkBtn'),
+        toast: document.getElementById('toast'),
+      };
+
+      /* =========================================================================
+         6. PERSISTENCE & THEME
+         ========================================================================= */
+      function loadItems() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed)) {
+              state.items = parsed;
+              return;
+            }
+          }
+        } catch (err) {
+          console.error('Failed to load timeline items:', err);
+        }
+        state.items = buildDemoData();
+        saveItems();
+      }
+
+      function saveItems() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state.items));
+        } catch (err) {
+          console.error('Failed to save timeline items:', err);
+        }
+      }
+
+      function initTheme() {
+        const saved = localStorage.getItem(THEME_KEY);
+        const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        if (saved === 'dark' || (!saved && prefersDark)) {
+          document.documentElement.classList.add('dark');
+        } else {
+          document.documentElement.classList.remove('dark');
+        }
+      }
+
+      function toggleTheme() {
+        const isDark = document.documentElement.classList.toggle('dark');
+        localStorage.setItem(THEME_KEY, isDark ? 'dark' : 'light');
+      }
+
+      /* =========================================================================
+         7. TOAST & CONFIRMATION MODAL HELPERS
+         ========================================================================= */
+      let toastTimer = null;
+      function showToast(msg) {
+        els.toast.textContent = msg;
+        els.toast.classList.remove('hidden');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          els.toast.classList.add('hidden');
+        }, 2600);
+      }
+
+      let confirmCallback = null;
+      function openConfirm(title, message, onConfirm) {
+        els.confirmTitle.textContent = title;
+        els.confirmMessage.textContent = message;
+        confirmCallback = onConfirm;
+        els.confirmModal.classList.remove('hidden');
+      }
+
+      function closeConfirm() {
+        els.confirmModal.classList.add('hidden');
+        confirmCallback = null;
+      }
+
+      /* =========================================================================
+         8. FILTERING & TIMELINE RANGE CALCULATION
+         ========================================================================= */
+      function getFilteredItems() {
+        const q = state.search.trim().toLowerCase();
+        return state.items.filter((item) => {
+          if (state.filter !== 'all' && item.type !== state.filter) return false;
+          if (q) {
+            const hay = `${item.title} ${item.notes || ''}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+      }
+
+      function computeDateBounds() {
+        const today = getTodayUTC();
+        let min = addDays(today, -30);
+        let max = addDays(today, 60);
+
+        state.items.forEach((item) => {
+          const s = parseDate(item.startDate);
+          const e = item.endDate ? parseDate(item.endDate) : s;
+          if (s && s < min) min = s;
+          if (e && e > max) max = e;
+        });
+
+        // Add generous horizontal breathing room based on zoom
+        const padDays = state.zoom === 'year' ? 180 : state.zoom === 'quarter' ? 90 : 45;
+        state.minDate = addDays(min, -padDays);
+        state.maxDate = addDays(max, padDays);
+        state.totalDays = Math.max(diffDays(state.minDate, state.maxDate), 60);
+      }
+
+      function dateToX(dateObj) {
+        const pxPerDay = ZOOM_LEVELS[state.zoom].pxPerDay;
+        return diffDays(state.minDate, dateObj) * pxPerDay;
+      }
+
+      function xToDate(x) {
+        const pxPerDay = ZOOM_LEVELS[state.zoom].pxPerDay;
+        return addDays(state.minDate, Math.round(x / pxPerDay));
+      }
+
+      /* =========================================================================
+         9. SMART LANE-PACKING (INTERVAL SCHEDULING)
+         ========================================================================= */
+      function packEventsIntoLanes(events) {
+        const pxPerDay = ZOOM_LEVELS[state.zoom].pxPerDay;
+        const gapPx = 14; // Minimum horizontal spacing between items in same lane
+
+        // Compute visual bounding boxes for each event
+        const mapped = events.map((ev) => {
+          const start = parseDate(ev.startDate);
+          const end = ev.endDate ? parseDate(ev.endDate) : null;
+          const xStart = dateToX(start);
+          const isRange = Boolean(end && diffDays(start, end) > 0);
+
+          let widthPx;
+          if (isRange) {
+            // Inclusive end date span
+            const spanDays = diffDays(start, end) + 1;
+            widthPx = Math.max(spanDays * pxPerDay, 44);
+          } else {
+            // Point-in-time pill width estimated from title length
+            widthPx = Math.min(Math.max(ev.title.length * 7.2 + 52, 110), 260);
+          }
+
+          return {
+            item: ev,
+            isRange,
+            xStart,
+            xEnd: xStart + widthPx,
+            widthPx,
+          };
+        });
+
+        // Sort by start X, then longer items first
+        mapped.sort((a, b) => a.xStart - b.xStart || b.widthPx - a.widthPx);
+
+        // Greedy interval packing
+        const lanes = []; // stores the rightmost xEnd of each lane
+        const packed = [];
+
+        for (const entry of mapped) {
+          let placedLane = -1;
+          for (let i = 0; i < lanes.length; i++) {
+            if (entry.xStart >= lanes[i] + gapPx) {
+              placedLane = i;
+              lanes[i] = entry.xEnd;
+              break;
+            }
+          }
+          if (placedLane === -1) {
+            placedLane = lanes.length;
+            lanes.push(entry.xEnd);
+          }
+          packed.push({ ...entry, lane: placedLane });
+        }
+
+        return { packed, laneCount: lanes.length };
+      }
+
+      /* =========================================================================
+         10. RENDERING ENGINE
+         ========================================================================= */
+      function render() {
+        computeDateBounds();
+        const pxPerDay = ZOOM_LEVELS[state.zoom].pxPerDay;
+        const canvasWidth = Math.max(Math.ceil(state.totalDays * pxPerDay), els.viewport.clientWidth);
+
+        els.canvas.style.width = `${canvasWidth}px`;
+
+        const filtered = getFilteredItems();
+        const events = filtered.filter((i) => i.type === 'event');
+        const milestones = filtered.filter((i) => i.type === 'milestone');
+
+        // Update counts
+        const totalEv = state.items.filter((i) => i.type === 'event').length;
+        const totalMs = state.items.filter((i) => i.type === 'milestone').length;
+        els.itemCountLabel.textContent = `${totalEv} event${totalEv !== 1 ? 's' : ''} · ${totalMs} milestone${totalMs !== 1 ? 's' : ''}`;
+
+        // Empty state handling
+        if (filtered.length === 0) {
+          els.emptyState.classList.remove('hidden');
+          if (state.items.length === 0) {
+            els.emptyStateTitle.textContent = 'No timeline items yet';
+            els.emptyStateDesc.textContent = 'Add your first event or milestone to start mapping your schedule.';
+          } else {
+            els.emptyStateTitle.textContent = 'No matching items';
+            els.emptyStateDesc.textContent = 'Try clearing your search or switching the filter.';
+          }
+        } else {
+          els.emptyState.classList.add('hidden');
+        }
+
+        // 1. Render Date Ruler & Gridlines
+        renderRulerAndGrid(canvasWidth, pxPerDay);
+
+        // 2. Render Events (with smart lane packing)
+        const { packed, laneCount } = packEventsIntoLanes(events);
+        const laneHeight = 46;
+        const bodyMinHeight = Math.max(els.viewport.clientHeight - 104, laneCount * laneHeight + 120, 320);
+        els.body.style.minHeight = `${bodyMinHeight}px`;
+
+        renderEvents(packed, laneHeight);
+
+        // 3. Render Milestones
+        renderMilestones(milestones);
+
+        // 4. Render Today Line
+        renderTodayLine();
+
+        // 5. Update visible range label
+        updateVisibleRangeLabel();
+      }
+
+      function renderRulerAndGrid(canvasWidth, pxPerDay) {
+        const majorFrag = document.createDocumentFragment();
+        const minorFrag = document.createDocumentFragment();
+        const gridFrag = document.createDocumentFragment();
+
+        const start = state.minDate;
+        const end = state.maxDate;
+
+        // --- MAJOR TICKS (Month or Year) ---
+        let cursor = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), 1));
+        while (cursor <= end) {
+          const next = state.zoom === 'year'
+            ? new Date(Date.UTC(cursor.getUTCFullYear() + 1, 0, 1))
+            : new Date(Date.UTC(cursor.getUTCFullYear(), cursor.getUTCMonth() + 1, 1));
+
+          const x = Math.max(0, dateToX(cursor));
+          const xNext = Math.min(canvasWidth, dateToX(next));
+          const w = xNext - x;
+
+          if (w > 24) {
+            const label = state.zoom === 'year'
+              ? String(cursor.getUTCFullYear())
+              : cursor.toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+
+            const el = document.createElement('div');
+            el.className = 'absolute top-0 bottom-0 flex items-center px-2.5 text-[11px] font-semibold text-slate-700 dark:text-slate-200 border-l border-slate-200/80 dark:border-slate-800 whitespace-nowrap overflow-hidden';
+            el.style.left = `${x}px`;
+            el.style.width = `${w}px`;
+            el.textContent = label;
+            majorFrag.appendChild(el);
+          }
+
+          cursor = next;
+        }
+
+        // --- MINOR TICKS & VERTICAL GRIDLINES ---
+        if (state.zoom === 'day') {
+          let d = new Date(start.getTime());
+          while (d <= end) {
+            const x = dateToX(d);
+            const dayOfWeek = d.getUTCDay();
+            const isWeekend = dayOfWeek === 0 || dayOfWeek === 6;
+
+            const tick = document.createElement('div');
+            tick.className = `absolute top-0 bottom-0 flex items-center justify-center text-[11px] border-l border-slate-100 dark:border-slate-800/70 ${isWeekend ? 'text-slate-400 dark:text-slate-500 bg-slate-50/70 dark:bg-slate-800/30' : 'text-slate-500 dark:text-slate-400'}`;
+            tick.style.left = `${x}px`;
+            tick.style.width = `${pxPerDay}px`;
+            const weekday = d.toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' });
+            tick.textContent = `${weekday} ${d.getUTCDate()}`;
+            minorFrag.appendChild(tick);
+
+            const grid = document.createElement('div');
+            grid.className = `absolute top-0 bottom-0 border-l ${isWeekend ? 'bg-slate-100/45 dark:bg-slate-900/40 border-slate-200/40 dark:border-slate-800/40' : 'border-slate-200/50 dark:border-slate-800/50'}`;
+            grid.style.left = `${x}px`;
+            grid.style.width = `${pxPerDay}px`;
+            gridFrag.appendChild(grid);
+
+            d = addDays(d, 1);
+          }
+        } else if (state.zoom === 'week') {
+          // Align to Monday
+          let d = new Date(start.getTime());
+          const day = d.getUTCDay();
+          const diffToMon = (day === 0 ? -6 : 1 - day);
+          d = addDays(d, diffToMon);
+
+          while (d <= end) {
+            const x = dateToX(d);
+            const w = pxPerDay * 7;
+            if (x + w >= 0) {
+              const tick = document.createElement('div');
+              tick.className = 'absolute top-0 bottom-0 flex items-center px-2 text-[11px] text-slate-500 dark:text-slate-400 border-l border-slate-200/70 dark:border-slate-800/70 whitespace-nowrap';
+              tick.style.left = `${x}px`;
+              tick.style.width = `${w}px`;
+              tick.textContent = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+              minorFrag.appendChild(tick);
+
+              const grid = document.createElement('div');
+              grid.className = 'absolute top-0 bottom-0 border-l border-slate-200/60 dark:border-slate-800/50';
+              grid.style.left = `${x}px`;
+              gridFrag.appendChild(grid);
+            }
+            d = addDays(d, 7);
+          }
+        } else if (state.zoom === 'month') {
+          // Every 7 days (weeks) or 1st & 15th
+          let d = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), 1));
+          while (d <= end) {
+            [1, 8, 15, 22].forEach((dayNum) => {
+              const dt = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), dayNum));
+              if (dt >= start && dt <= end) {
+                const x = dateToX(dt);
+                const tick = document.createElement('div');
+                tick.className = 'absolute top-0 bottom-0 flex items-center px-1.5 text-[10px] text-slate-500 dark:text-slate-400 border-l border-slate-200/60 dark:border-slate-800/60';
+                tick.style.left = `${x}px`;
+                tick.textContent = String(dayNum);
+                minorFrag.appendChild(tick);
+
+                const grid = document.createElement('div');
+                grid.className = `absolute top-0 bottom-0 border-l ${dayNum === 1 ? 'border-slate-300/70 dark:border-slate-700/70' : 'border-slate-200/45 dark:border-slate-800/40'}`;
+                grid.style.left = `${x}px`;
+                gridFrag.appendChild(grid);
+              }
+            });
+            d = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1));
+          }
+        } else {
+          // Quarter / Year: monthly ticks
+          let d = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), 1));
+          while (d <= end) {
+            const x = dateToX(d);
+            const next = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1));
+            const w = dateToX(next) - x;
+            if (x + w >= 0) {
+              const tick = document.createElement('div');
+              tick.className = 'absolute top-0 bottom-0 flex items-center px-1.5 text-[10px] text-slate-500 dark:text-slate-400 border-l border-slate-200/70 dark:border-slate-800/70 whitespace-nowrap overflow-hidden';
+              tick.style.left = `${x}px`;
+              tick.style.width = `${w}px`;
+              tick.textContent = d.toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' });
+              minorFrag.appendChild(tick);
+
+              const grid = document.createElement('div');
+              grid.className = 'absolute top-0 bottom-0 border-l border-slate-200/50 dark:border-slate-800/45';
+              grid.style.left = `${x}px`;
+              gridFrag.appendChild(grid);
+            }
+            d = next;
+          }
+        }
+
+        els.majorTicks.innerHTML = '';
+        els.minorTicks.innerHTML = '';
+        els.gridLayer.innerHTML = '';
+        els.majorTicks.appendChild(majorFrag);
+        els.minorTicks.appendChild(minorFrag);
+        els.gridLayer.appendChild(gridFrag);
+      }
+
+      function renderEvents(packed, laneHeight) {
+        const frag = document.createDocumentFragment();
+
+        packed.forEach(({ item, isRange, xStart, widthPx, lane }) => {
+          const palette = COLORS[item.color] || COLORS.indigo;
+          const iconSvg = ICONS[item.icon] || ICONS.rocket;
+          const topPx = lane * laneHeight + 18;
+
+          const el = document.createElement('button');
+          el.type = 'button';
+          el.className = `event-item absolute h-9 flex items-center gap-2 pr-3 pl-1.5 border backdrop-blur-xs shadow-xs cursor-pointer text-left focus:outline-none focus:ring-2 focus:ring-indigo-500/40 ${palette.bar} ${isRange ? 'rounded-xl' : 'rounded-full'}`;
+          el.style.left = `${xStart}px`;
+          el.style.top = `${topPx}px`;
+          el.style.width = `${widthPx}px`;
+
+          const durationDays = isRange ? diffDays(parseDate(item.startDate), parseDate(item.endDate)) + 1 : 0;
+          const durationBadge = isRange && widthPx > 140
+            ? `<span class="ml-auto text-[10px] font-medium opacity-70 shrink-0 pl-1">${durationDays}d</span>`
+            : '';
+
+          el.innerHTML = `
+            <span class="w-6 h-6 shrink-0 flex items-center justify-center ${isRange ? 'rounded-lg' : 'rounded-full'} ${palette.iconBg} shadow-xs">
+              <span class="w-3.5 h-3.5 block">${iconSvg}</span>
+            </span>
+            <span class="text-xs font-semibold truncate leading-none">${escapeHtml(item.title)}</span>
+            ${durationBadge}
+          `;
+
+          el.addEventListener('click', (e) => {
+            e.stopPropagation();
+            openDrawer(item);
+          });
+          el.addEventListener('mouseenter', (e) => showTooltip(e, item));
+          el.addEventListener('mousemove', moveTooltip);
+          el.addEventListener('mouseleave', hideTooltip);
+
+          frag.appendChild(el);
+        });
+
+        els.eventsLayer.innerHTML = '';
+        els.eventsLayer.appendChild(frag);
+      }
+
+      function renderMilestones(milestones) {
+        // Preserve the sticky "Milestones" label inside milestoneStrip
+        const existingBadges = els.milestoneStrip.querySelectorAll('.milestone-node');
+        existingBadges.forEach((n) => n.remove());
+        els.milestoneLines.innerHTML = '';
+
+        const stripFrag = document.createDocumentFragment();
+        const lineFrag = document.createDocumentFragment();
+
+        // Sort milestones by date so we can stagger overlapping badges slightly
+        const sorted = [...milestones].sort((a, b) => a.startDate.localeCompare(b.startDate));
+
+        sorted.forEach((m) => {
+          const x = dateToX(parseDate(m.startDate));
+          const palette = COLORS[m.color] || COLORS.rose;
+          const iconSvg = ICONS[m.icon] || ICONS.flag;
+
+          // 1. Vertical dashed accent line in body
+          const line = document.createElement('div');
+          line.className = `absolute top-0 bottom-0 border-l-2 border-dashed ${palette.milestoneLine}`;
+          line.style.left = `${x}px`;
+          lineFrag.appendChild(line);
+
+          // 2. Diamond anchor + floating badge in sticky milestone strip
+          const wrapper = document.createElement('div');
+          wrapper.className = 'milestone-node absolute top-0 bottom-0';
+          wrapper.style.left = `${x}px`;
+
+          // Diamond anchor sitting on bottom border of strip
+          const diamond = document.createElement('div');
+          diamond.className = `absolute -bottom-1.5 -left-1.5 w-3 h-3 rotate-45 rounded-[2px] ring-4 ${palette.diamond} z-20 pointer-events-none`;
+          wrapper.appendChild(diamond);
+
+          // Clickable badge
+          const badge = document.createElement('button');
+          badge.type = 'button';
+          badge.className = `milestone-badge absolute top-1.5 -translate-x-1/2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border shadow-sm whitespace-nowrap cursor-pointer ${palette.milestoneBadge}`;
+          badge.innerHTML = `
+            <span class="w-3 h-3 block shrink-0">${iconSvg}</span>
+            <span>${escapeHtml(m.title)}</span>
+          `;
+
+          badge.addEventListener('click', (e) => {
+            e.stopPropagation();
+            openDrawer(m);
+          });
+          badge.addEventListener('mouseenter', (e) => showTooltip(e, m));
+          badge.addEventListener('mousemove', moveTooltip);
+          badge.addEventListener('mouseleave', hideTooltip);
+
+          wrapper.appendChild(badge);
+          stripFrag.appendChild(wrapper);
+        });
+
+        els.milestoneStrip.appendChild(stripFrag);
+        els.milestoneLines.appendChild(lineFrag);
+      }
+
+      function renderTodayLine() {
+        els.todayLine.innerHTML = '';
+        const today = getTodayUTC();
+        if (today < state.minDate || today > state.maxDate) return;
+
+        const x = dateToX(today);
+        const line = document.createElement('div');
+        line.className = 'absolute top-0 bottom-0 border-l-2 border-indigo-500/80 dark:border-indigo-400/80';
+        line.style.left = `${x}px`;
+
+        const pill = document.createElement('div');
+        pill.className = 'absolute -top-0.5 -translate-x-1/2 px-1.5 py-0.5 rounded-b-md bg-indigo-600 text-white text-[9px] font-bold uppercase tracking-wider shadow-xs';
+        pill.textContent = 'Today';
+        line.appendChild(pill);
+
+        els.todayLine.appendChild(line);
+      }
+
+      function updateVisibleRangeLabel() {
+        const leftDate = xToDate(els.viewport.scrollLeft);
+        const rightDate = xToDate(els.viewport.scrollLeft + els.viewport.clientWidth);
+        const fmt = (d) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+        els.visibleRangeLabel.textContent = `${fmt(leftDate)} – ${fmt(rightDate)}`;
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      /* =========================================================================
+         11. TOOLTIP LOGIC
+         ========================================================================= */
+      function showTooltip(e, item) {
+        const iconSvg = ICONS[item.icon] || ICONS.rocket;
+        const typeLabel = item.type === 'milestone' ? 'Milestone' : 'Event';
+
+        els.tooltipTitle.innerHTML = `<span class="w-3.5 h-3.5 shrink-0 opacity-90">${iconSvg}</span><span>${escapeHtml(item.title)}</span>`;
+
+        if (item.type === 'event' && item.endDate) {
+          const dur = diffDays(parseDate(item.startDate), parseDate(item.endDate)) + 1;
+          els.tooltipDates.textContent = `${formatDisplayDate(item.startDate)} → ${formatDisplayDate(item.endDate)} (${dur} day${dur !== 1 ? 's' : ''})`;
+        } else {
+          els.tooltipDates.textContent = `${typeLabel} · ${formatDisplayDate(item.startDate)}`;
+        }
+
+        if (item.notes && item.notes.trim()) {
+          els.tooltipNotes.textContent = item.notes.trim();
+          els.tooltipNotes.classList.remove('hidden');
+        } else {
+          els.tooltipNotes.classList.add('hidden');
+        }
+
+        els.tooltip.classList.remove('hidden');
+        moveTooltip(e);
+      }
+
+      function moveTooltip(e) {
+        const pad = 14;
+        const rect = els.tooltip.getBoundingClientRect();
+        let left = e.clientX + pad;
+        let top = e.clientY + pad;
+
+        if (left + rect.width > window.innerWidth - 10) {
+          left = e.clientX - rect.width - pad;
+        }
+        if (top + rect.height > window.innerHeight - 10) {
+          top = e.clientY - rect.height - pad;
+        }
+
+        els.tooltip.style.left = `${Math.max(8, left)}px`;
+        els.tooltip.style.top = `${Math.max(8, top)}px`;
+      }
+
+      function hideTooltip() {
+        els.tooltip.classList.add('hidden');
+      }
+
+      /* =========================================================================
+         12. NAVIGATION & ZOOM CONTROLS
+         ========================================================================= */
+      function setZoom(newZoom, preserveCenter = true) {
+        if (!ZOOM_LEVELS[newZoom] || state.zoom === newZoom) return;
+
+        let centerDate = null;
+        if (preserveCenter && state.minDate) {
+          const centerX = els.viewport.scrollLeft + els.viewport.clientWidth / 2;
+          centerDate = xToDate(centerX);
+        }
+
+        state.zoom = newZoom;
+        updateZoomButtons();
+        render();
+
+        if (centerDate) {
+          const newCenterX = dateToX(centerDate);
+          els.viewport.scrollLeft = Math.max(0, newCenterX - els.viewport.clientWidth / 2);
+          updateVisibleRangeLabel();
+        }
+      }
+
+      function updateZoomButtons() {
+        els.mobileZoomLabel.textContent = ZOOM_LEVELS[state.zoom].label;
+        document.querySelectorAll('.zoom-btn').forEach((btn) => {
+          const active = btn.dataset.zoom === state.zoom;
+          btn.className = active
+            ? 'zoom-btn px-2 py-1 rounded-md transition bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm'
+            : 'zoom-btn px-2 py-1 rounded-md transition text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white';
+        });
+      }
+
+      function scrollToDate(dateObj, smooth = true) {
+        const x = dateToX(dateObj);
+        const target = Math.max(0, x - els.viewport.clientWidth / 2);
+        els.viewport.scrollTo({ left: target, behavior: smooth ? 'smooth' : 'auto' });
+      }
+
+      function fitAllItems() {
+        const items = getFilteredItems();
+        if (items.length === 0) {
+          scrollToDate(getTodayUTC(), true);
+          return;
+        }
+        let min = parseDate(items[0].startDate);
+        let max = items[0].endDate ? parseDate(items[0].endDate) : min;
+
+        items.forEach((i) => {
+          const s = parseDate(i.startDate);
+          const e = i.endDate ? parseDate(i.endDate) : s;
+          if (s < min) min = s;
+          if (e > max) max = e;
+        });
+
+        const spanDays = Math.max(diffDays(min, max) + 14, 10);
+        const vw = els.viewport.clientWidth || 1000;
+        const neededPxPerDay = vw / spanDays;
+
+        // Pick best matching zoom preset
+        let bestZoom = 'year';
+        for (const z of ZOOM_ORDER) {
+          if (ZOOM_LEVELS[z].pxPerDay <= neededPxPerDay * 1.25) {
+            bestZoom = z;
+          }
+        }
+
+        state.zoom = bestZoom;
+        updateZoomButtons();
+        render();
+
+        const midDate = addDays(min, Math.round(diffDays(min, max) / 2));
+        scrollToDate(midDate, true);
+      }
+
+      /* =========================================================================
+         13. SLIDE-OVER DRAWER (ADD / EDIT)
+         ========================================================================= */
+      function renderColorPicker() {
+        els.colorPickerGrid.innerHTML = '';
+        Object.entries(COLORS).forEach(([key, val]) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.title = val.name;
+          const selected = state.formColor === key;
+          btn.className = `w-7 h-7 rounded-full ${val.swatch} transition flex items-center justify-center ${selected ? 'ring-2 ring-offset-2 ring-slate-900 dark:ring-white dark:ring-offset-slate-900 scale-110' : 'opacity-80 hover:opacity-100 hover:scale-105'}`;
+          if (selected) {
+            btn.innerHTML = '<svg class="w-3.5 h-3.5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>';
+          }
+          btn.addEventListener('click', () => {
+            state.formColor = key;
+            renderColorPicker();
+          });
+          els.colorPickerGrid.appendChild(btn);
+        });
+      }
+
+      function renderIconPicker() {
+        els.iconPickerGrid.innerHTML = '';
+        const list = state.formType === 'milestone' ? MILESTONE_ICONS : EVENT_ICONS;
+        if (!list.includes(state.formIcon)) {
+          state.formIcon = list[0];
+        }
+
+        list.forEach((key) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.title = key;
+          const selected = state.formIcon === key;
+          btn.className = `h-10 rounded-xl border flex items-center justify-center transition ${
+            selected
+              ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 ring-2 ring-indigo-500/20'
+              : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/50 text-slate-600 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-600 hover:text-slate-900 dark:hover:text-white'
+          }`;
+          btn.innerHTML = `<span class="w-4 h-4 block">${ICONS[key]}</span>`;
+          btn.addEventListener('click', () => {
+            state.formIcon = key;
+            renderIconPicker();
+          });
+          els.iconPickerGrid.appendChild(btn);
+        });
+      }
+
+      function setFormType(type) {
+        state.formType = type;
+        document.querySelectorAll('.type-toggle-btn').forEach((btn) => {
+          const active = btn.dataset.type === type;
+          btn.className = active
+            ? 'type-toggle-btn py-2 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-2 transition bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm'
+            : 'type-toggle-btn py-2 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-2 transition text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white';
+        });
+
+        if (type === 'milestone') {
+          els.startDateLabel.innerHTML = 'Milestone Date <span class="text-rose-500">*</span>';
+          els.endDateContainer.classList.add('hidden');
+          els.itemEndDate.value = '';
+        } else {
+          els.startDateLabel.innerHTML = 'Start Date <span class="text-rose-500">*</span>';
+          els.endDateContainer.classList.remove('hidden');
+        }
+        renderIconPicker();
+      }
+
+      function openDrawer(item = null) {
+        hideTooltip();
+        els.dateErrorMsg.classList.add('hidden');
+
+        if (item) {
+          state.editingId = item.id;
+          els.drawerTitle.textContent = item.type === 'milestone' ? 'Edit Milestone' : 'Edit Event';
+          els.itemId.value = item.id;
+          els.itemTitle.value = item.title;
+          els.itemStartDate.value = item.startDate;
+          els.itemEndDate.value = item.endDate || '';
+          els.itemNotes.value = item.notes || '';
+          state.formColor = item.color || 'indigo';
+          state.formIcon = item.icon || (item.type === 'milestone' ? 'flag' : 'rocket');
+          setFormType(item.type);
+          els.deleteItemBtn.classList.remove('hidden');
+        } else {
+          state.editingId = null;
+          els.drawerTitle.textContent = 'Add Timeline Item';
+          els.itemId.value = '';
+          els.itemTitle.value = '';
+          els.itemStartDate.value = formatDateISO(getTodayUTC());
+          els.itemEndDate.value = '';
+          els.itemNotes.value = '';
+          state.formColor = 'indigo';
+          state.formIcon = 'rocket';
+          setFormType('event');
+          els.deleteItemBtn.classList.add('hidden');
+        }
+
+        els.clearEndDateBtn.classList.toggle('hidden', !els.itemEndDate.value);
+        renderColorPicker();
+        renderIconPicker();
+
+        els.drawerBackdrop.classList.remove('hidden');
+        requestAnimationFrame(() => {
+          els.drawerBackdrop.classList.remove('opacity-0');
+          els.drawerPanel.classList.remove('translate-x-full');
+        });
+        setTimeout(() => els.itemTitle.focus(), 120);
+      }
+
+      function closeDrawer() {
+        els.drawerBackdrop.classList.add('opacity-0');
+        els.drawerPanel.classList.add('translate-x-full');
+        setTimeout(() => {
+          els.drawerBackdrop.classList.add('hidden');
+        }, 220);
+      }
+
+      /* =========================================================================
+         14. DRAG-TO-PAN & INTERACTIONS
+         ========================================================================= */
+      function initPanning() {
+        let isDragging = false;
+        let startX = 0;
+        let startY = 0;
+        let scrollLeftStart = 0;
+        let scrollTopStart = 0;
+
+        els.viewport.addEventListener('mousedown', (e) => {
+          // Ignore clicks on interactive elements
+          if (e.target.closest('button')) return;
+          isDragging = true;
+          els.viewport.classList.add('cursor-grabbing');
+          startX = e.pageX - els.viewport.offsetLeft;
+          startY = e.pageY - els.viewport.offsetTop;
+          scrollLeftStart = els.viewport.scrollLeft;
+          scrollTopStart = els.viewport.scrollTop;
+        });
+
+        window.addEventListener('mousemove', (e) => {
+          if (!isDragging) return;
+          e.preventDefault();
+          const x = e.pageX - els.viewport.offsetLeft;
+          const y = e.pageY - els.viewport.offsetTop;
+          els.viewport.scrollLeft = scrollLeftStart - (x - startX);
+          els.viewport.scrollTop = scrollTopStart - (y - startY);
+        });
+
+        window.addEventListener('mouseup', () => {
+          if (!isDragging) return;
+          isDragging = false;
+          els.viewport.classList.remove('cursor-grabbing');
+        });
+
+        // Update visible date range on scroll
+        els.viewport.addEventListener('scroll', updateVisibleRangeLabel, { passive: true });
+      }
+
+      /* =========================================================================
+         15. EVENT LISTENERS & DATA PORTABILITY
+         ========================================================================= */
+      function bindEvents() {
+        // Add buttons
+        document.getElementById('addBtn').addEventListener('click', () => openDrawer(null));
+        document.getElementById('emptyAddBtn').addEventListener('click', () => openDrawer(null));
+
+        // Drawer close
+        document.getElementById('closeDrawerBtn').addEventListener('click', closeDrawer);
+        document.getElementById('cancelDrawerBtn').addEventListener('click', closeDrawer);
+        els.drawerBackdrop.addEventListener('click', (e) => {
+          if (e.target === els.drawerBackdrop) closeDrawer();
+        });
+
+        // Escape key closes drawer / modal / dropdown
+        window.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape') {
+            if (!els.confirmModal.classList.contains('hidden')) closeConfirm();
+            else if (!els.drawerBackdrop.classList.contains('hidden')) closeDrawer();
+            els.dataMenuDropdown.classList.add('hidden');
+          }
+        });
+
+        // Type toggle in drawer
+        document.querySelectorAll('.type-toggle-btn').forEach((btn) => {
+          btn.addEventListener('click', () => setFormType(btn.dataset.type));
+        });
+
+        // End date clear button
+        els.itemEndDate.addEventListener('input', () => {
+          els.clearEndDateBtn.classList.toggle('hidden', !els.itemEndDate.value);
+          els.dateErrorMsg.classList.add('hidden');
+        });
+        els.clearEndDateBtn.addEventListener('click', () => {
+          els.itemEndDate.value = '';
+          els.clearEndDateBtn.classList.add('hidden');
+          els.dateErrorMsg.classList.add('hidden');
+        });
+
+        // Form submit
+        els.itemForm.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const title = els.itemTitle.value.trim();
+          const startDate = els.itemStartDate.value;
+          const endDate = state.formType === 'event' ? els.itemEndDate.value : '';
+          const notes = els.itemNotes.value.trim();
+
+          if (!title || !startDate) return;
+
+          if (endDate && parseDate(endDate) < parseDate(startDate)) {
+            els.dateErrorMsg.classList.remove('hidden');
+            return;
+          }
+
+          if (state.editingId) {
+            const idx = state.items.findIndex((i) => i.id === state.editingId);
+            if (idx !== -1) {
+              state.items[idx] = {
+                ...state.items[idx],
+                type: state.formType,
+                title,
+                startDate,
+                endDate,
+                color: state.formColor,
+                icon: state.formIcon,
+                notes,
+              };
+            }
+            showToast('Item updated');
+          } else {
+            const newItem = {
+              id: `item-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+              type: state.formType,
+              title,
+              startDate,
+              endDate,
+              color: state.formColor,
+              icon: state.formIcon,
+              notes,
+            };
+            state.items.push(newItem);
+            showToast(state.formType === 'milestone' ? 'Milestone added' : 'Event added');
+          }
+
+          saveItems();
+          render();
+          closeDrawer();
+        });
+
+        // Delete item
+        els.deleteItemBtn.addEventListener('click', () => {
+          if (!state.editingId) return;
+          const idToDelete = state.editingId;
+          openConfirm('Delete Item', 'Are you sure you want to remove this item from your timeline?', () => {
+            state.items = state.items.filter((i) => i.id !== idToDelete);
+            saveItems();
+            render();
+            closeDrawer();
+            showToast('Item deleted');
+          });
+        });
+
+        // Search
+        els.searchInput.addEventListener('input', (e) => {
+          state.search = e.target.value;
+          els.clearSearchBtn.classList.toggle('hidden', !state.search);
+          render();
+        });
+        els.clearSearchBtn.addEventListener('click', () => {
+          state.search = '';
+          els.searchInput.value = '';
+          els.clearSearchBtn.classList.add('hidden');
+          render();
+        });
+
+        // Filter buttons
+        document.querySelectorAll('.filter-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.filter = btn.dataset.filter;
+            document.querySelectorAll('.filter-btn').forEach((b) => {
+              const active = b.dataset.filter === state.filter;
+              b.className = active
+                ? 'filter-btn px-2.5 py-1 rounded-md transition bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm'
+                : 'filter-btn px-2.5 py-1 rounded-md transition text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white';
+            });
+            render();
+          });
+        });
+
+        // Zoom controls
+        document.querySelectorAll('.zoom-btn').forEach((btn) => {
+          btn.addEventListener('click', () => setZoom(btn.dataset.zoom));
+        });
+        document.getElementById('zoomInBtn').addEventListener('click', () => {
+          const idx = ZOOM_ORDER.indexOf(state.zoom);
+          if (idx < ZOOM_ORDER.length - 1) setZoom(ZOOM_ORDER[idx + 1]);
+        });
+        document.getElementById('zoomOutBtn').addEventListener('click', () => {
+          const idx = ZOOM_ORDER.indexOf(state.zoom);
+          if (idx > 0) setZoom(ZOOM_ORDER[idx - 1]);
+        });
+
+        // Today & Fit All
+        document.getElementById('todayBtn').addEventListener('click', () => scrollToDate(getTodayUTC(), true));
+        document.getElementById('fitAllBtn').addEventListener('click', fitAllItems);
+
+        // Theme toggle
+        document.getElementById('themeToggleBtn').addEventListener('click', toggleTheme);
+
+        // Data Menu dropdown
+        els.dataMenuBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          els.dataMenuDropdown.classList.toggle('hidden');
+        });
+        document.addEventListener('click', () => els.dataMenuDropdown.classList.add('hidden'));
+
+        // Export JSON
+        document.getElementById('exportJsonBtn').addEventListener('click', () => {
+          const blob = new Blob([JSON.stringify(state.items, null, 2)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `chronos-timeline-${formatDateISO(getTodayUTC())}.json`;
+          a.click();
+          URL.revokeObjectURL(url);
+          showToast('Timeline exported as JSON');
+        });
+
+        // Import JSON
+        document.getElementById('importJsonBtn').addEventListener('click', () => els.importFileInput.click());
+        els.importFileInput.addEventListener('change', (e) => {
+          const file = e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = (ev) => {
+            try {
+              const parsed = JSON.parse(ev.target.result);
+              if (!Array.isArray(parsed)) throw new Error('Invalid format');
+              state.items = parsed;
+              saveItems();
+              render();
+              fitAllItems();
+              showToast(`Imported ${parsed.length} items`);
+            } catch (err) {
+              showToast('Invalid JSON file');
+            }
+          };
+          reader.readAsText(file);
+          e.target.value = '';
+        });
+
+        // Load Demo Data
+        document.getElementById('loadDemoBtn').addEventListener('click', () => {
+          openConfirm('Load Demo Data', 'This will replace your current timeline with the starter demo dataset.', () => {
+            state.items = buildDemoData();
+            saveItems();
+            render();
+            fitAllItems();
+            showToast('Demo data loaded');
+          });
+        });
+
+        // Clear All
+        document.getElementById('clearAllBtn').addEventListener('click', () => {
+          openConfirm('Clear All Items', 'This will permanently remove all events and milestones from your timeline.', () => {
+            state.items = [];
+            saveItems();
+            render();
+            showToast('Timeline cleared');
+          });
+        });
+
+        // Confirm modal buttons
+        els.confirmCancelBtn.addEventListener('click', closeConfirm);
+        els.confirmOkBtn.addEventListener('click', () => {
+          if (confirmCallback) confirmCallback();
+          closeConfirm();
+        });
+
+        // Re-render on window resize
+        window.addEventListener('resize', render);
+      }
+
+      /* =========================================================================
+         16. INITIALIZATION
+         ========================================================================= */
+      function init() {
+        initTheme();
+        loadItems();
+        bindEvents();
+        initPanning();
+        updateZoomButtons();
+        render();
+        // Center on Today on first load
+        scrollToDate(getTodayUTC(), false);
+      }
+
+      window.addEventListener('DOMContentLoaded', init);
+    })();
+  </script>
+</body>
+</html>
