@@ -1,0 +1,465 @@
+/* ==========================================================================
+   CUSTOM PROJECT TIMELINE & AGENDA VIEW (Pure CSS, Zero External Libs)
+   ========================================================================== */
+
+.timeline-toolbar {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 12px 16px;
+  margin-bottom: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  box-shadow: var(--shadow-xs);
+}
+
+.toolbar-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.segmented-control {
+  display: inline-flex;
+  background: var(--bg-surface-subtle);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  padding: 2px;
+}
+
+.segmented-control button {
+  border: none;
+  background: transparent;
+  padding: 5px 12px;
+  border-radius: 5px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.segmented-control button.active {
+  background: var(--bg-surface);
+  color: var(--brand-primary);
+  box-shadow: var(--shadow-xs);
+}
+
+/* Layer & Field Toggles Strip */
+.layer-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.layer-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-surface);
+  cursor: pointer;
+  user-select: none;
+  font-weight: 500;
+}
+
+.layer-chip input { margin: 0; accent-color: var(--brand-primary); }
+.layer-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+
+/* ==========================================================================
+   Scrollable Gantt / Event Canvas
+   ========================================================================== */
+.tl-viewport {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-xs);
+  overflow-x: auto;
+  overflow-y: auto;
+  max-height: 70vh;
+  position: relative;
+}
+
+.tl-canvas {
+  position: relative;
+  min-width: 100%;
+}
+
+/* Sticky Top Date Axis */
+.tl-header-row {
+  display: flex;
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: var(--bg-surface-subtle);
+  border-bottom: 2px solid var(--border-color);
+}
+
+.tl-sticky-col {
+  width: 240px;
+  min-width: 240px;
+  position: sticky;
+  left: 0;
+  z-index: 25;
+  background: var(--bg-surface);
+  border-right: 2px solid var(--border-color);
+  padding: 10px 14px;
+  flex-shrink: 0;
+}
+
+.tl-header-row .tl-sticky-col {
+  z-index: 30;
+  background: var(--bg-surface-subtle);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-secondary);
+  display: flex;
+  align-items: center;
+}
+
+.tl-axis-track {
+  position: relative;
+  flex: 1;
+}
+
+.tl-year-band {
+  display: flex;
+  border-bottom: 1px solid var(--border-color);
+  height: 26px;
+}
+
+.tl-year-cell {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-right: 1px solid var(--border-strong);
+  background: var(--bg-surface-subtle);
+}
+
+.tl-month-band {
+  display: flex;
+  height: 28px;
+}
+
+.tl-month-cell {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-right: 1px dashed var(--border-color);
+}
+
+/* Project Swimlanes */
+.tl-row {
+  display: flex;
+  border-bottom: 1px solid var(--border-color);
+  min-height: 76px;
+  transition: background-color 0.12s ease;
+}
+
+.tl-row:hover { background: var(--bg-hover); }
+.tl-row:hover .tl-sticky-col { background: var(--bg-hover); }
+
+.tl-project-title {
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.tl-project-meta {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-top: 3px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tl-lane-track {
+  position: relative;
+  flex: 1;
+  min-height: 76px;
+}
+
+/* Vertical Gridlines & Today Marker */
+.tl-gridlines {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  display: flex;
+}
+
+.tl-grid-cell {
+  border-right: 1px dashed var(--border-color);
+  height: 100%;
+  opacity: 0.65;
+}
+
+.tl-today-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: #EF4444;
+  z-index: 8;
+  pointer-events: none;
+}
+
+.tl-today-tag {
+  position: absolute;
+  top: 2px;
+  transform: translateX(-50%);
+  background: #EF4444;
+  color: #FFFFFF;
+  font-size: 9.5px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+
+/* Stage Bars (from Excel Main_Timeline_ Master) */
+.tl-stage-bar {
+  position: absolute;
+  height: 22px;
+  border-radius: 5px;
+  color: #FFFFFF;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 0 8px;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16);
+  cursor: pointer;
+  transition: filter 0.12s, transform 0.12s;
+  z-index: 4;
+}
+
+.tl-stage-bar:hover {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+  z-index: 12;
+}
+
+/* Custom Events (Start Icon + Optional End Range Pill) */
+.tl-event-item {
+  position: absolute;
+  height: 26px;
+  border-radius: 13px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 9px 0 4px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #FFFFFF;
+  cursor: pointer;
+  z-index: 6;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.18);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.tl-event-item:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.25);
+  z-index: 15;
+}
+
+.tl-event-item.point-only {
+  width: auto !important;
+  padding-right: 10px;
+}
+
+.tl-event-icon-badge {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.92);
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  flex-shrink: 0;
+}
+
+.tl-event-end-cap {
+  margin-left: auto;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.9);
+  flex-shrink: 0;
+}
+
+/* Milestone Markers (Vertical Dashed Line + Diamond/Flag Pin) */
+.tl-milestone-pin {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 9;
+  pointer-events: none;
+}
+
+.tl-milestone-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  border-left: 2px dashed var(--ms-color, #D97706);
+  opacity: 0.78;
+}
+
+.tl-milestone-flag {
+  position: absolute;
+  top: 4px;
+  transform: translateX(-50%);
+  background: var(--ms-color, #D97706);
+  color: #FFFFFF;
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+  pointer-events: auto;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.tl-milestone-flag:hover { filter: brightness(1.1); }
+
+/* Icon Picker Grid inside Add Event Modal */
+.icon-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.icon-option {
+  border: 1px solid var(--border-color);
+  background: var(--bg-surface-subtle);
+  border-radius: var(--radius-sm);
+  padding: 6px 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  cursor: pointer;
+  font-size: 18px;
+  transition: all 0.12s;
+}
+
+.icon-option span {
+  font-size: 9.5px;
+  color: var(--text-muted);
+  text-align: center;
+  line-height: 1.1;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.icon-option:hover { border-color: var(--brand-primary); background: var(--bg-hover); }
+.icon-option.selected {
+  border-color: var(--brand-primary);
+  background: var(--brand-primary-soft);
+  box-shadow: 0 0 0 2px var(--brand-primary-soft);
+}
+
+/* ==========================================================================
+   Agenda List View
+   ========================================================================== */
+.agenda-container {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.agenda-month-group {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  box-shadow: var(--shadow-xs);
+}
+
+.agenda-month-header {
+  padding: 10px 16px;
+  background: var(--bg-surface-subtle);
+  border-bottom: 1px solid var(--border-color);
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--text-primary);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.agenda-item {
+  display: grid;
+  grid-template-columns: 112px 36px 1fr auto;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 16px;
+  border-bottom: 1px solid var(--border-color);
+  transition: background-color 0.12s;
+}
+
+.agenda-item:last-child { border-bottom: none; }
+.agenda-item:hover { background: var(--bg-hover); }
+
+.agenda-date {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.agenda-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  font-size: 16px;
+  background: var(--bg-surface-subtle);
+  border: 1px solid var(--border-color);
+}
+
+.agenda-info strong { display: block; font-size: 13.5px; color: var(--text-primary); }
+.agenda-info small { font-size: 12px; color: var(--text-muted); }
+
+.agenda-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
