@@ -1,0 +1,70 @@
+{
+  "events": [
+    {
+      "id": "evt-demo-01",
+      "title": "Base SW Preparation (MSIL)",
+      "project": "YVF — India",
+      "model": "YVF",
+      "start_date": "2027-01-10",
+      "end_date": "2027-03-15",
+      "icon": "👨‍💻",
+      "icon_name": "Software Preparation",
+      "color": "#2563EB",
+      "status": "Planned",
+      "owner": "Sarang Gadhave",
+      "notes": "Initial TCM & engine calibration base build."
+    },
+    {
+      "id": "evt-demo-02",
+      "title": "Mule Vehicle Build",
+      "project": "YBB — India",
+      "model": "YBB",
+      "start_date": "2026-12-01",
+      "end_date": "2026-12-31",
+      "icon": "🚗",
+      "icon_name": "Vehicle Build",
+      "color": "#0D9488",
+      "status": "In Progress",
+      "owner": "Dhruv Malhotra",
+      "notes": "Mule chassis assembly and powertrain integration."
+    },
+    {
+      "id": "evt-demo-03",
+      "title": "High Altitude Testing",
+      "project": "YBB — General Export",
+      "model": "YBB",
+      "start_date": "2027-04-05",
+      "end_date": "2027-04-28",
+      "icon": "🏔️",
+      "icon_name": "High Altitude testing",
+      "color": "#7C3AED",
+      "status": "Planned",
+      "owner": "Abhishek Bhatia",
+      "notes": "Cold-start and altitude driveability validation."
+    }
+  ],
+  "milestones": [
+    {
+      "id": "ms-demo-01",
+      "title": "DP Gate Freeze (YBB)",
+      "project": "YBB — India",
+      "model": "YBB",
+      "date": "2027-05-15",
+      "status": "Planned",
+      "color": "#D97706",
+      "icon": "🏁",
+      "notes": "Design Prototype gate sign-off milestone."
+    },
+    {
+      "id": "ms-demo-02",
+      "title": "MSIL Calibration P2 Sign-off",
+      "project": "All Projects",
+      "model": "",
+      "date": "2027-07-01",
+      "status": "Planned",
+      "color": "#059669",
+      "icon": "✅",
+      "notes": "Program-wide calibration milestone."
+    }
+  ]
+}
