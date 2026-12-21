@@ -1,0 +1,211 @@
+{% extends "base.html" %}
+{% block title %}Project Timeline{% endblock %}
+{% block page_title %}Customizable Project Timeline{% endblock %}
+{% block page_subtitle %}Pure HTML/CSS/JS interactive scrollable timeline with custom icon events, milestone markers, and agenda list{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/timeline.css') }}">
+{% endblock %}
+
+{% block content %}
+<!-- Top Controls: View Switcher, Zoom, Filters, & Add Actions -->
+<section class="timeline-toolbar">
+  <div class="toolbar-group">
+    <div class="segmented-control" role="tablist" aria-label="View Mode">
+      <button class="active" data-view-mode="timeline">📊 Visual Timeline</button>
+      <button data-view-mode="agenda">📋 Agenda List</button>
+    </div>
+
+    <div class="segmented-control" aria-label="Zoom Scale">
+      <button class="active" data-zoom-level="month">Month</button>
+      <button data-zoom-level="quarter">Quarter</button>
+      <button data-zoom-level="year">Year</button>
+    </div>
+
+    <button class="btn btn-sm" id="jumpTodayBtn">📍 Today</button>
+  </div>
+
+  <div class="toolbar-group">
+    <select id="tlFilterModel" class="btn btn-sm" aria-label="Filter by Model">
+      <option value="All">All Models</option>
+      {% for m in timeline_payload.projects | map(attribute='model') | unique %}
+      <option value="{{ m }}">{{ m }}</option>
+      {% endfor %}
+    </select>
+
+    <select id="tlFilterStatus" class="btn btn-sm" aria-label="Filter by Status">
+      <option value="All">All Statuses</option>
+      {% for s in timeline_payload.projects | map(attribute='status') | unique %}
+      <option value="{{ s }}">{{ s }}</option>
+      {% endfor %}
+    </select>
+
+    <input type="text" id="tlSearchInput" class="btn btn-sm" style="text-align:left; width:170px;" placeholder="Filter events...">
+
+    <button class="btn btn-primary btn-sm" id="openAddEventBtn">+ Add Event</button>
+    <button class="btn btn-sm" id="openAddMilestoneBtn" style="border-color:#D97706; color:#D97706;">🏁 Add Milestone</button>
+  </div>
+</section>
+
+<!-- Show/Hide Layers & Visible Metadata Fields -->
+<section class="layer-strip" aria-label="Timeline Layers and Fields">
+  <span style="font-weight:700; color:var(--text-muted); text-transform:uppercase; font-size:11px;">Layers:</span>
+  <label class="layer-chip"><input type="checkbox" data-layer-toggle="phases" checked><span class="layer-dot" style="background:#2563EB;"></span>Excel Phases (Mule–SOP)</label>
+  <label class="layer-chip"><input type="checkbox" data-layer-toggle="calibrations" checked><span class="layer-dot" style="background:#D97706;"></span>Calibrations (MSIL/Aisin)</label>
+  <label class="layer-chip"><input type="checkbox" data-layer-toggle="customEvents" checked><span class="layer-dot" style="background:#0D9488;"></span>Custom Events</label>
+  <label class="layer-chip"><input type="checkbox" data-layer-toggle="milestones" checked><span class="layer-dot" style="background:#DC2626;"></span>Milestone Markers</label>
+
+  <span style="margin-left:auto; font-weight:700; color:var(--text-muted); text-transform:uppercase; font-size:11px;">Row Fields:</span>
+  <label class="layer-chip"><input type="checkbox" data-field-toggle="destination" checked>Destination</label>
+  <label class="layer-chip"><input type="checkbox" data-field-toggle="transmission" checked>Transmission</label>
+  <label class="layer-chip"><input type="checkbox" data-field-toggle="engine">Engine</label>
+</section>
+
+<!-- 1. Visual Scrollable Timeline View -->
+<section id="timelineViewSection">
+  <div class="tl-viewport" id="timelineCanvasHost"></div>
+</section>
+
+<!-- 2. Chronological Agenda List View -->
+<section id="agendaViewSection" style="display:none;">
+  <div class="agenda-container" id="agendaListHost"></div>
+</section>
+
+<!-- Modal: Add / Edit Custom Event (Start Date + Icon + Optional End Date) -->
+<div class="modal-backdrop" id="eventModal">
+  <div class="modal-panel">
+    <div class="modal-header">
+      <h3 id="eventModalTitle">Add Custom Timeline Event</h3>
+      <button class="btn btn-sm" onclick="window.PMO.closeModal('eventModal')">✕</button>
+    </div>
+    <form id="eventForm">
+      <div class="modal-body">
+        <div class="form-grid">
+          <div class="form-field full">
+            <label>Event Name *</label>
+            <input type="text" name="title" required placeholder="e.g., Base SW Preparation, Vehicle Build, Event A">
+          </div>
+          <div class="form-field">
+            <label>Project / Swimlane</label>
+            <select name="project">
+              <option value="All Projects">All Projects (Program-Wide)</option>
+              {% for p in timeline_payload.projects %}
+              <option value="{{ p.name }}">{{ p.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-field">
+            <label>Status</label>
+            <select name="status">
+              <option value="Planned">Planned</option>
+              <option value="In Progress">In Progress</option>
+              <option value="Completed">Completed</option>
+              <option value="Delayed">Delayed</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label>Start Date *</label>
+            <input type="date" name="start_date" required>
+          </div>
+          <div class="form-field">
+            <label>End Date (optional — leave blank for single-day icon)</label>
+            <input type="date" name="end_date">
+          </div>
+          <div class="form-field">
+            <label>Owner</label>
+            <input type="text" name="owner" placeholder="e.g., Sarang Gadhave">
+          </div>
+          <div class="form-field">
+            <label>Bar / Pill Color</label>
+            <input type="color" name="color" value="#2563EB" style="height:36px; padding:2px;">
+          </div>
+          <div class="form-field full">
+            <label>Select Event Icon (from Excel Icon Catalog)</label>
+            <div class="icon-picker-grid" id="iconPickerGrid"></div>
+          </div>
+          <div class="form-field full">
+            <label>Notes</label>
+            <textarea name="notes" rows="2" placeholder="Optional details, dependencies, or remarks..."></textarea>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-danger" id="deleteEventBtn" style="margin-right:auto; display:none;">Delete Event</button>
+        <button type="button" class="btn" onclick="window.PMO.closeModal('eventModal')">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save Event</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Modal: Add / Edit Milestone Marker -->
+<div class="modal-backdrop" id="milestoneModal">
+  <div class="modal-panel">
+    <div class="modal-header">
+      <h3 id="milestoneModalTitle">Add Milestone Marker</h3>
+      <button class="btn btn-sm" onclick="window.PMO.closeModal('milestoneModal')">✕</button>
+    </div>
+    <form id="milestoneForm">
+      <div class="modal-body">
+        <div class="form-grid">
+          <div class="form-field full">
+            <label>Milestone Label *</label>
+            <input type="text" name="title" required placeholder="e.g., Milestone 1 Reached, DP Gate Freeze">
+          </div>
+          <div class="form-field">
+            <label>Target Project</label>
+            <select name="project">
+              <option value="All Projects">All Projects (Program-Wide)</option>
+              {% for p in timeline_payload.projects %}
+              <option value="{{ p.name }}">{{ p.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-field">
+            <label>Milestone Date *</label>
+            <input type="date" name="date" required>
+          </div>
+          <div class="form-field">
+            <label>Status</label>
+            <select name="status">
+              <option value="Planned">Planned</option>
+              <option value="Reached">Reached</option>
+              <option value="At Risk">At Risk</option>
+              <option value="Delayed">Delayed</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label>Marker Icon</label>
+            <select name="icon">
+              <option value="🏁">🏁 Checkered Flag</option>
+              <option value="✅">✅ Reached / Approved</option>
+              <option value="⭐">⭐ Key Gate</option>
+              <option value="🚀">🚀 Release</option>
+              <option value="⚠️">⚠️ Critical Gate</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label>Marker Color</label>
+            <input type="color" name="color" value="#D97706" style="height:36px; padding:2px;">
+          </div>
+          <div class="form-field full">
+            <label>Notes</label>
+            <textarea name="notes" rows="2" placeholder="Optional milestone gate criteria or remarks..."></textarea>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-danger" id="deleteMilestoneBtn" style="margin-right:auto; display:none;">Delete Milestone</button>
+        <button type="button" class="btn" onclick="window.PMO.closeModal('milestoneModal')">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save Milestone</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script id="timelinePayloadData" type="application/json">{{ timeline_payload | tojson }}</script>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/timeline.js') }}"></script>
+{% endblock %}

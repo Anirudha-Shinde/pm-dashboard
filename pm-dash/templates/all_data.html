@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}All Excel Sheets{% endblock %}
+{% block page_title %}All Excel Workbook Data{% endblock %}
+{% block page_subtitle %}Live read-only inspector across all {{ sheets | length }} worksheets in {{ file_meta.filename }}{% endblock %}
+
+{% block content %}
+<div class="filter-bar" style="align-items:center;">
+  <div style="display:flex; flex-wrap:wrap; gap:6px;" id="sheetTabsBar">
+    {% for sh in sheets %}
+    <button class="btn btn-sm {{ 'btn-primary' if loop.first else '' }}" data-sheet-tab="{{ loop.index0 }}">
+      {{ sh.name }} <span style="opacity:0.75;">({{ sh.row_count }})</span>
+    </button>
+    {% endfor %}
+  </div>
+</div>
+
+{% for sh in sheets %}
+<section class="card sheet-panel" data-sheet-panel="{{ loop.index0 }}" style="{{ '' if loop.first else 'display:none;' }}">
+  <div class="card-header">
+    <h2 class="card-title">{{ sh.name }} <span class="badge badge-slate">{{ sh.row_count }} rows × {{ sh.col_count }} cols</span></h2>
+  </div>
+  <div class="card-body compact table-scroll">
+    {% if sh.columns %}
+    <table class="data-table compact">
+      <thead>
+        <tr>
+          {% for col in sh.columns %}
+          <th>{{ col }}</th>
+          {% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in sh.rows %}
+        <tr>
+          {% for cell in row %}
+          <td>{{ cell }}</td>
+          {% endfor %}
+        </tr>
+        {% else %}
+        <tr><td colspan="{{ sh.col_count }}" class="empty-state">This sheet currently has headers only (0 data rows).</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <div class="empty-state">Empty worksheet.</div>
+    {% endif %}
+  </div>
+</section>
+{% endfor %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const tabs = document.querySelectorAll("[data-sheet-tab]");
+  const panels = document.querySelectorAll("[data-sheet-panel]");
+  tabs.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      tabs.forEach((t) => t.classList.remove("btn-primary"));
+      btn.classList.add("btn-primary");
+      const idx = btn.dataset.sheetTab;
+      panels.forEach((p) => { p.style.display = p.dataset.sheetPanel === idx ? "" : "none"; });
+    });
+  });
+
+  window.addEventListener("pmo:globalsearch", (e) => {
+    const q = e.detail.query.toLowerCase();
+    document.querySelectorAll(".sheet-panel tbody tr").forEach((tr) => {
+      tr.style.display = tr.textContent.toLowerCase().includes(q) ? "" : "none";
+    });
+  });
+});
+</script>
+{% endblock %}

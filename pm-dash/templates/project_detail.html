@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block title %}{{ project.name if project else 'Project Not Found' }}{% endblock %}
+{% block page_title %}{{ project.name if project else 'Project Not Found' }}{% endblock %}
+{% block page_subtitle %}Detailed program schedule, stage dates, and linked trackers{% endblock %}
+
+{% block content %}
+{% if not project %}
+<div class="card"><div class="empty-state"><strong>Project not found</strong><a class="btn btn-primary btn-sm" href="{{ url_for('index') }}">Back to Executive Summary</a></div></div>
+{% else %}
+<div class="filter-bar">
+  <div class="filter-group">
+    <label>Project ID</label>
+    <strong>{{ project.project_id }}</strong>
+  </div>
+  <div class="filter-group">
+    <label>Model / Type</label>
+    <strong>{{ project.model }} ({{ project.vehicle_type }})</strong>
+  </div>
+  <div class="filter-group">
+    <label>Destination</label>
+    <strong>{{ project.destination }}</strong>
+  </div>
+  <div class="filter-group">
+    <label>Powertrain</label>
+    <strong>{{ project.engine }} • {{ project.transmission }}</strong>
+  </div>
+  <div class="filter-group">
+    <label for="projectStatusSelect">Program Status (Saves to Excel)</label>
+    <select id="projectStatusSelect">
+      {% for st in ['Not Started', 'On Track', 'At Risk', 'Critical', 'On Hold', 'Completed'] %}
+      <option value="{{ st }}" {{ 'selected' if project.status == st else '' }}>{{ st }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="filter-actions">
+    <a class="btn btn-sm" href="{{ url_for('timeline') }}">🗓️ View on Timeline</a>
+    <a class="btn btn-sm" href="{{ url_for('index') }}">← Executive Summary</a>
+  </div>
+</div>
+
+<div class="grid-2col">
+  <section class="card">
+    <div class="card-header"><h2 class="card-title">Stage Schedule (Main_Timeline_ Master)</h2></div>
+    <div class="card-body compact table-scroll">
+      <table class="data-table compact">
+        <thead><tr><th>Stage</th><th>Start Date</th><th>End Date</th></tr></thead>
+        <tbody>
+          {% for st in project.stages %}
+          <tr>
+            <td><span class="badge" style="background:{{ st.color }}; color:#fff;">{{ st.label }}</span></td>
+            <td>{{ st.start }}</td>
+            <td>{{ st.end }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="3" class="empty-state">No stages dated yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-header">
+      <h2 class="card-title">Linked OPL Issues ({{ related.opls | length }})</h2>
+      <a class="btn btn-sm" href="{{ url_for('opl_page') }}?Model={{ project.model }}">Open OPL →</a>
+    </div>
+    <div class="card-body compact table-scroll">
+      <table class="data-table compact">
+        <thead><tr><th>Priority</th><th>Item</th><th>Issue</th><th>Status</th></tr></thead>
+        <tbody>
+          {% for r in related.opls %}
+          <tr>
+            <td><span class="badge badge-red">{{ r.Priority }}</span></td>
+            <td><strong>{{ r.Item }}</strong></td>
+            <td>{{ r['Issue/Content/info'] }}</td>
+            <td>{{ r.Status }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="4" class="empty-state">No open OPLs for {{ project.model }}.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<script>
+document.getElementById("projectStatusSelect")?.addEventListener("change", async (e) => {
+  const res = await fetch("/api/project/status", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ col_index: {{ project.col_index }}, status: e.target.value }),
+  });
+  const json = await res.json();
+  if (json.ok) window.PMO.showToast("Project status updated in Excel", "success");
+});
+</script>
+{% endif %}
+{% endblock %}

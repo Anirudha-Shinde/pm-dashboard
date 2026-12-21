@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Project Control Tower{% endblock %} — PMO Dashboard</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  {% block extra_css %}{% endblock %}
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Persistent Left Navigation Sidebar -->
+    <aside class="sidebar" id="appSidebar">
+      <div class="sidebar-brand">
+        <div class="brand-mark">CT</div>
+        <div class="brand-text">
+          <strong>CONTROL TOWER</strong>
+          <span>Vehicle Program PMO</span>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav" aria-label="Main Navigation">
+        <div class="nav-group-label">Overview</div>
+        <a class="nav-item {{ 'active' if active_nav == 'summary' else '' }}" href="{{ url_for('index') }}">
+          <span class="nav-icon">🏠</span><span>Executive Summary</span>
+        </a>
+        <a class="nav-item {{ 'active' if active_nav == 'timeline' else '' }}" href="{{ url_for('timeline') }}">
+          <span class="nav-icon">🗓️</span><span>Project Timeline</span>
+        </a>
+        <a class="nav-item {{ 'active' if active_nav == 'milestones' else '' }}" href="{{ url_for('milestones') }}">
+          <span class="nav-icon">🏁</span><span>Milestones</span>
+        </a>
+
+        <div class="nav-group-label">Trackers</div>
+        <a class="nav-item {{ 'active' if active_nav == 'deliverables' else '' }}" href="{{ url_for('deliverables_page') }}">
+          <span class="nav-icon">📄</span><span>Deliverables</span>
+        </a>
+        <a class="nav-item {{ 'active' if active_nav == 'opl' else '' }}" href="{{ url_for('opl_page') }}">
+          <span class="nav-icon">🎯</span><span>OPL Tracker</span>
+        </a>
+        <a class="nav-item {{ 'active' if active_nav == 'actions' else '' }}" href="{{ url_for('actions_page') }}">
+          <span class="nav-icon">✅</span><span>Action Tracker</span>
+        </a>
+        <a class="nav-item {{ 'active' if active_nav == 'contracts' else '' }}" href="{{ url_for('contracts_page') }}">
+          <span class="nav-icon">📑</span><span>Contract Tracker</span>
+        </a>
+        <a class="nav-item {{ 'active' if active_nav == 'risks' else '' }}" href="{{ url_for('risks_page') }}">
+          <span class="nav-icon">⚠️</span><span>Risk Register</span>
+        </a>
+
+        <div class="nav-group-label">Data & Exports</div>
+        <a class="nav-item {{ 'active' if active_nav == 'all_data' else '' }}" href="{{ url_for('all_data') }}">
+          <span class="nav-icon">📊</span><span>All Excel Sheets</span>
+        </a>
+        <a class="nav-item {{ 'active' if active_nav == 'reports' else '' }}" href="{{ url_for('reports') }}">
+          <span class="nav-icon">📈</span><span>Reports & Export</span>
+        </a>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="motto">DRIVE • DEVELOP • DELIVER</div>
+        <div>Source: {{ file_meta.filename if file_meta.exists else 'Missing Excel' }}</div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="main-wrap">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Toggle menu">☰</button>
+          <div class="page-heading">
+            <h1>{% block page_title %}Project Control Tower{% endblock %}</h1>
+            <p>{% block page_subtitle %}Vehicle Development Program Management{% endblock %}</p>
+          </div>
+        </div>
+
+        <div class="topbar-right">
+          <div class="global-search">
+            <span class="search-ico">🔍</span>
+            <input type="text" id="globalSearchInput" placeholder="Search current view..." aria-label="Search">
+          </div>
+          <span class="meta-pill" title="{{ file_meta.path }}">
+            Updated: {{ file_meta.last_updated }}
+          </span>
+          <button class="btn btn-icon" id="themeToggleBtn" title="Toggle Dark/Light Mode" aria-label="Toggle theme">🌙</button>
+        </div>
+      </header>
+
+      <main class="page-content">
+        {% block content %}{% endblock %}
+      </main>
+    </div>
+  </div>
+
+  <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+  {% block extra_js %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,494 @@
+{% extends "base.html" %}
+{% block title %}Executive Summary{% endblock %}
+{% block page_title %}PROJECT CONTROL TOWER{% endblock %}
+{% block page_subtitle %}Vehicle Development Program Management — Interactive Executive Summary{% endblock %}
+
+{% block content %}
+<!-- 1. Global Cross-Filter Strip -->
+<section class="filter-bar" aria-label="Dashboard Filters">
+  <div class="filter-group">
+    <label for="fModel">Model</label>
+    <select id="fModel"><option value="All">All Models</option></select>
+  </div>
+  <div class="filter-group">
+    <label for="fVehicleType">Vehicle Type</label>
+    <select id="fVehicleType"><option value="All">All Types</option></select>
+  </div>
+  <div class="filter-group">
+    <label for="fDestination">Destination</label>
+    <select id="fDestination"><option value="All">All Destinations</option></select>
+  </div>
+  <div class="filter-group">
+    <label for="fTransmission">Transmission</label>
+    <select id="fTransmission"><option value="All">All Transmissions</option></select>
+  </div>
+  <div class="filter-group">
+    <label for="fStatus">Project Status</label>
+    <select id="fStatus"><option value="All">All Statuses</option></select>
+  </div>
+  <div class="filter-actions">
+    <button class="btn btn-sm" id="clearFiltersBtn">✕ Clear Filters</button>
+    <a class="btn btn-primary btn-sm" href="{{ url_for('timeline') }}">🗓️ Open Full Timeline</a>
+  </div>
+</section>
+
+<!-- 2. Six Interactive KPI Cards (Click to navigate to dedicated section) -->
+<section class="kpi-grid" aria-label="Key Performance Indicators">
+  <a class="kpi-card" href="{{ url_for('timeline') }}" style="--kpi-accent:#2563EB; --kpi-bg:var(--status-blue-bg);">
+    <div class="kpi-icon">🚗</div>
+    <div class="kpi-body">
+      <div class="kpi-label">Active Projects</div>
+      <div class="kpi-value" id="kpiProjects">0</div>
+      <div class="kpi-sub" id="kpiProjectsSub">View Timeline →</div>
+    </div>
+  </a>
+
+  <a class="kpi-card" href="{{ url_for('opl_page') }}" style="--kpi-accent:#DC2626; --kpi-bg:var(--status-red-bg);">
+    <div class="kpi-icon">🎯</div>
+    <div class="kpi-body">
+      <div class="kpi-label">Open OPLs</div>
+      <div class="kpi-value" id="kpiOpls">0</div>
+      <div class="kpi-sub" id="kpiOplsSub">0 Critical</div>
+    </div>
+  </a>
+
+  <a class="kpi-card" href="{{ url_for('actions_page') }}" style="--kpi-accent:#EA580C; --kpi-bg:var(--status-amber-bg);">
+    <div class="kpi-icon">✅</div>
+    <div class="kpi-body">
+      <div class="kpi-label">Open Actions</div>
+      <div class="kpi-value" id="kpiActions">0</div>
+      <div class="kpi-sub" id="kpiActionsSub">0 Overdue</div>
+    </div>
+  </a>
+
+  <a class="kpi-card" href="{{ url_for('deliverables_page') }}" style="--kpi-accent:#7C3AED; --kpi-bg:var(--status-purple-bg);">
+    <div class="kpi-icon">📄</div>
+    <div class="kpi-body">
+      <div class="kpi-label">Delayed Deliverables</div>
+      <div class="kpi-value" id="kpiDeliv">0</div>
+      <div class="kpi-sub" id="kpiDelivSub">0 Total</div>
+    </div>
+  </a>
+
+  <a class="kpi-card" href="{{ url_for('risks_page') }}" style="--kpi-accent:#D97706; --kpi-bg:var(--status-amber-bg);">
+    <div class="kpi-icon">⚠️</div>
+    <div class="kpi-body">
+      <div class="kpi-label">Open Risks</div>
+      <div class="kpi-value" id="kpiRisks">0</div>
+      <div class="kpi-sub" id="kpiRisksSub">0 High Impact</div>
+    </div>
+  </a>
+
+  <a class="kpi-card" href="{{ url_for('contracts_page') }}" style="--kpi-accent:#059669; --kpi-bg:var(--status-green-bg);">
+    <div class="kpi-icon">📑</div>
+    <div class="kpi-body">
+      <div class="kpi-label">Active Contracts</div>
+      <div class="kpi-value" id="kpiContracts">0</div>
+      <div class="kpi-sub" id="kpiContractsSub">0 Pending Approval</div>
+    </div>
+  </a>
+</section>
+
+<!-- 3. Interactive Charts in Golden Ratio (1.618 : 1) -->
+<section class="charts-grid-4" aria-label="Program Analytics">
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">Project Health Status <span class="card-subtitle">Click slice to filter</span></h2>
+      <a class="btn btn-sm" href="{{ url_for('timeline') }}">Timeline →</a>
+    </div>
+    <div class="card-body">
+      <div class="chart-golden-box" id="chartProjectHealth"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">Project Status by Model <span class="card-subtitle">Click model to filter</span></h2>
+      <a class="btn btn-sm" href="{{ url_for('all_data') }}">Master Data →</a>
+    </div>
+    <div class="card-body">
+      <div class="chart-golden-box" id="chartStatusByModel"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">OPL Distribution <span class="card-subtitle">Click bar to inspect</span></h2>
+      <a class="btn btn-sm" href="{{ url_for('opl_page') }}">OPL Tracker →</a>
+    </div>
+    <div class="card-body">
+      <div class="chart-golden-box" id="chartOplDist"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">Deliverables Status <span class="card-subtitle">Completion overview</span></h2>
+      <a class="btn btn-sm" href="{{ url_for('deliverables_page') }}">Deliverables →</a>
+    </div>
+    <div class="card-body">
+      <div class="chart-golden-box" id="chartDeliverables"></div>
+    </div>
+  </div>
+</section>
+
+<!-- 4. Golden-Ratio Split: Development Timeline Preview (1.618fr) + Upcoming Milestones (1fr) -->
+<section class="grid-golden-split">
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">Development Timeline (Key Stages)</h2>
+      <a class="btn btn-primary btn-sm" href="{{ url_for('timeline') }}">Customize Timeline →</a>
+    </div>
+    <div class="card-body compact">
+      <div class="chevron-bar">
+        <div class="chevron-step" style="background:#475569;">Mule</div>
+        <div class="chevron-step" style="background:#0284C7;">DP</div>
+        <div class="chevron-step" style="background:#2563EB;">PP</div>
+        <div class="chevron-step" style="background:#4F46E5;">MPP</div>
+        <div class="chevron-step" style="background:#9333EA;">Pilot</div>
+        <div class="chevron-step" style="background:#059669;">SOP</div>
+      </div>
+      <div id="miniTimelineHost"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">Upcoming Milestones & Events</h2>
+      <a class="btn btn-sm" href="{{ url_for('milestones') }}">View All</a>
+    </div>
+    <div class="card-body compact table-scroll">
+      <table class="data-table compact">
+        <thead>
+          <tr><th>Project</th><th>Milestone / Event</th><th>Date</th><th>Status</th></tr>
+        </thead>
+        <tbody id="summaryMilestonesBody"></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- 5. Compact Executive Tracker Previews (2x2 Grid) -->
+<section class="grid-2col">
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">Open Point List (OPL)</h2>
+      <a class="btn btn-sm" href="{{ url_for('opl_page') }}">View All</a>
+    </div>
+    <div class="card-body compact table-scroll">
+      <table class="data-table compact">
+        <thead><tr><th>Model</th><th>Priority</th><th>Item / Issue</th><th>Owner</th><th>Status</th></tr></thead>
+        <tbody id="summaryOplBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">Action Tracker (Top Open Actions)</h2>
+      <a class="btn btn-sm" href="{{ url_for('actions_page') }}">View All</a>
+    </div>
+    <div class="card-body compact table-scroll">
+      <table class="data-table compact">
+        <thead><tr><th>ID</th><th>Action Item</th><th>Owner</th><th>Due Date</th><th>Status</th></tr></thead>
+        <tbody id="summaryActionBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">Risk Register (Top Risks)</h2>
+      <a class="btn btn-sm" href="{{ url_for('risks_page') }}">View All</a>
+    </div>
+    <div class="card-body compact table-scroll">
+      <table class="data-table compact">
+        <thead><tr><th>ID</th><th>Risk Description</th><th>Impact</th><th>Owner</th><th>Status</th></tr></thead>
+        <tbody id="summaryRiskBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">Contract Tracker</h2>
+      <a class="btn btn-sm" href="{{ url_for('contracts_page') }}">View All</a>
+    </div>
+    <div class="card-body compact table-scroll">
+      <table class="data-table compact">
+        <thead><tr><th>ID</th><th>Supplier</th><th>Scope</th><th>Target Date</th><th>Status</th></tr></thead>
+        <tbody id="summaryContractBody"></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- Embedded JSON Payload for Instant Client-Side Cross-Filtering -->
+<script id="dashboardBootData" type="application/json">{{ dashboard_data | tojson }}</script>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+<script>
+(function () {
+  "use strict";
+  const DATA = JSON.parse(document.getElementById("dashboardBootData").textContent);
+
+  const state = {
+    model: "All",
+    vehicleType: "All",
+    destination: "All",
+    transmission: "All",
+    status: "All",
+    search: "",
+  };
+
+  function populateSelect(id, values) {
+    const sel = document.getElementById(id);
+    const unique = [...new Set(values.filter(Boolean))].sort();
+    unique.forEach((v) => {
+      const opt = document.createElement("option");
+      opt.value = v;
+      opt.textContent = v;
+      sel.appendChild(opt);
+    });
+  }
+
+  function initFilters() {
+    populateSelect("fModel", DATA.projects.map((p) => p.model));
+    populateSelect("fVehicleType", DATA.projects.map((p) => p.vehicle_type));
+    populateSelect("fDestination", DATA.projects.map((p) => p.destination));
+    populateSelect("fTransmission", DATA.projects.map((p) => p.transmission));
+    populateSelect("fStatus", DATA.projects.map((p) => p.status));
+
+    const bind = (id, key) => {
+      document.getElementById(id).addEventListener("change", (e) => {
+        state[key] = e.target.value;
+        renderDashboard();
+      });
+    };
+    bind("fModel", "model");
+    bind("fVehicleType", "vehicleType");
+    bind("fDestination", "destination");
+    bind("fTransmission", "transmission");
+    bind("fStatus", "status");
+
+    document.getElementById("clearFiltersBtn").addEventListener("click", () => {
+      state.model = state.vehicleType = state.destination = state.transmission = state.status = "All";
+      state.search = "";
+      ["fModel", "fVehicleType", "fDestination", "fTransmission", "fStatus"].forEach((id) => {
+        document.getElementById(id).value = "All";
+      });
+      const gs = document.getElementById("globalSearchInput");
+      if (gs) gs.value = "";
+      renderDashboard();
+    });
+
+    window.addEventListener("pmo:globalsearch", (e) => {
+      state.search = e.detail.query.toLowerCase();
+      renderDashboard();
+    });
+  }
+
+  function renderMiniTimeline(projects) {
+    const host = document.getElementById("miniTimelineHost");
+    if (!projects.length) {
+      host.innerHTML = `<div class="empty-state">No projects match current filters.</div>`;
+      return;
+    }
+
+    // Collect min & max date across filtered projects
+    const dates = [];
+    projects.forEach((p) => p.stages.forEach((s) => {
+      if (s.category === "phase") {
+        if (s.start) dates.push(new Date(s.start).getTime());
+        if (s.end) dates.push(new Date(s.end).getTime());
+      }
+    }));
+    const minT = dates.length ? Math.min(...dates) : Date.now();
+    const maxT = dates.length ? Math.max(...dates) : Date.now() + 86400000 * 365;
+    const span = Math.max(1, maxT - minT);
+
+    host.innerHTML = projects.map((p) => {
+      const phaseBars = p.stages.filter((s) => s.category === "phase").map((s) => {
+        const left = ((new Date(s.start).getTime() - minT) / span) * 100;
+        const width = Math.max(3, ((new Date(s.end).getTime() - new Date(s.start).getTime()) / span) * 100);
+        return `<div title="${s.label}: ${s.start} → ${s.end}" style="position:absolute; left:${left.toFixed(1)}%; width:${Math.min(100 - left, width).toFixed(1)}%; height:14px; top:3px; border-radius:4px; background:${s.color}; opacity:0.92;"></div>`;
+      }).join("");
+
+      return `
+        <a href="/project/${encodeURIComponent(p.project_id)}" style="display:grid; grid-template-columns:135px 1fr; align-items:center; gap:10px; padding:6px 4px; border-bottom:1px solid var(--border-color);">
+          <div style="font-size:12px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+            ${window.PMO.escapeHtml(p.model)} <span style="font-weight:400; color:var(--text-muted)">(${window.PMO.escapeHtml(p.destination)})</span>
+          </div>
+          <div style="position:relative; height:20px; background:var(--bg-surface-subtle); border-radius:4px; overflow:hidden;">
+            ${phaseBars}
+          </div>
+        </a>
+      `;
+    }).join("");
+  }
+
+  function renderDashboard() {
+    const q = state.search;
+    const projects = DATA.projects.filter((p) => {
+      if (state.model !== "All" && p.model !== state.model) return false;
+      if (state.vehicleType !== "All" && p.vehicle_type !== state.vehicleType) return false;
+      if (state.destination !== "All" && p.destination !== state.destination) return false;
+      if (state.transmission !== "All" && p.transmission !== state.transmission) return false;
+      if (state.status !== "All" && p.status !== state.status) return false;
+      if (q && !`${p.name} ${p.model} ${p.destination} ${p.engine} ${p.status}`.toLowerCase().includes(q)) return false;
+      return true;
+    });
+
+    const allowedModels = new Set(projects.map((p) => p.model));
+    const filterByModel = (arr) => arr.filter((r) => {
+      if (state.model !== "All" && r.Model && r.Model !== state.model) return false;
+      if (allowedModels.size && r.Model && !allowedModels.has(r.Model)) return false;
+      if (q && !JSON.stringify(r).toLowerCase().includes(q)) return false;
+      return true;
+    });
+
+    const opls = filterByModel(DATA.opls);
+    const deliverables = filterByModel(DATA.deliverables);
+    const actions = DATA.actions.filter((r) => !q || JSON.stringify(r).toLowerCase().includes(q));
+    const risks = DATA.risks.filter((r) => !q || JSON.stringify(r).toLowerCase().includes(q));
+    const contracts = DATA.contracts.filter((r) => !q || JSON.stringify(r).toLowerCase().includes(q));
+
+    // --- KPIs ---
+    const openOpls = opls.filter((r) => !["close", "closed", "cancelled"].includes((r.Status || "").toLowerCase()));
+    const critOpls = openOpls.filter((r) => (r.Priority || "").toLowerCase() === "critical");
+    const openActions = actions.filter((r) => !["completed", "closed"].includes((r.Status || "").toLowerCase()));
+    const overdueActions = openActions.filter((r) => (r.Status || "").toLowerCase() === "overdue");
+    const delayedDeliv = deliverables.filter((r) => (r.Status || "").toLowerCase() === "delayed");
+    const openRisks = risks.filter((r) => !["closed", "mitigated"].includes((r.Status || "").toLowerCase()));
+    const highRisks = openRisks.filter((r) => (r.Impact || "").toLowerCase() === "high");
+    const pendingContracts = contracts.filter((r) => (r.Status || "").toLowerCase().includes("pending"));
+
+    document.getElementById("kpiProjects").textContent = projects.length;
+    document.getElementById("kpiProjectsSub").textContent = `${new Set(projects.map((p) => p.model)).size} Unique Models`;
+    document.getElementById("kpiOpls").textContent = openOpls.length;
+    document.getElementById("kpiOplsSub").textContent = `${critOpls.length} Critical`;
+    document.getElementById("kpiActions").textContent = openActions.length;
+    document.getElementById("kpiActionsSub").textContent = `${overdueActions.length} Overdue`;
+    document.getElementById("kpiDeliv").textContent = delayedDeliv.length;
+    document.getElementById("kpiDelivSub").textContent = `${deliverables.length} Total Tracked`;
+    document.getElementById("kpiRisks").textContent = openRisks.length;
+    document.getElementById("kpiRisksSub").textContent = `${highRisks.length} High Impact`;
+    document.getElementById("kpiContracts").textContent = contracts.length;
+    document.getElementById("kpiContractsSub").textContent = `${pendingContracts.length} Pending Approval`;
+
+    // --- Chart 1: Project Health Status Donut ---
+    const statusBuckets = {};
+    projects.forEach((p) => { statusBuckets[p.status] = (statusBuckets[p.status] || 0) + 1; });
+    const statusColor = (s) => {
+      const k = s.toLowerCase();
+      if (k.includes("track") || k.includes("active") || k.includes("complete")) return "#16A34A";
+      if (k.includes("risk") || k.includes("hold")) return "#D97706";
+      if (k.includes("crit") || k.includes("delay")) return "#DC2626";
+      return "#64748B";
+    };
+    const healthSegs = Object.entries(statusBuckets).map(([label, value]) => ({
+      label, key: label, value, color: statusColor(label),
+    }));
+    window.PMOCharts.renderDonutChart(document.getElementById("chartProjectHealth"), healthSegs, {
+      centerLabel: "Projects",
+      activeKey: state.status !== "All" ? state.status : null,
+      onSliceClick: (seg) => {
+        state.status = state.status === seg.key ? "All" : seg.key;
+        document.getElementById("fStatus").value = state.status;
+        renderDashboard();
+      },
+    });
+
+    // --- Chart 2: Project Status by Model Stacked Horizontal Bar ---
+    const byModel = {};
+    projects.forEach((p) => {
+      byModel[p.model] = byModel[p.model] || {};
+      byModel[p.model][p.status] = (byModel[p.model][p.status] || 0) + 1;
+    });
+    const allStatusKeys = [...new Set(projects.map((p) => p.status))];
+    const stackedRows = Object.entries(byModel).map(([model, counts]) => ({
+      label: model,
+      key: model,
+      segments: allStatusKeys.map((sk) => ({ label: sk, value: counts[sk] || 0, color: statusColor(sk) })),
+    }));
+    window.PMOCharts.renderStackedHorizontalBar(document.getElementById("chartStatusByModel"), stackedRows, {
+      legend: allStatusKeys.map((sk) => ({ label: sk, color: statusColor(sk) })),
+      onBarClick: (row) => {
+        state.model = state.model === row.key ? "All" : row.key;
+        document.getElementById("fModel").value = state.model;
+        renderDashboard();
+      },
+    });
+
+    // --- Chart 3: OPL Distribution Bar ---
+    const prioCounts = { Critical: 0, High: 0, Medium: 0, Low: 0 };
+    opls.forEach((r) => {
+      const p = (r.Priority || "").trim();
+      if (prioCounts.hasOwnProperty(p)) prioCounts[p] += 1;
+    });
+    window.PMOCharts.renderVerticalBarChart(document.getElementById("chartOplDist"), [
+      { label: "Critical", key: "Critical", value: prioCounts.Critical, color: "#DC2626" },
+      { label: "High", key: "High", value: prioCounts.High, color: "#EA580C" },
+      { label: "Medium", key: "Medium", value: prioCounts.Medium, color: "#D97706" },
+      { label: "Low", key: "Low", value: prioCounts.Low, color: "#16A34A" },
+    ], {
+      onBarClick: (bar) => { window.location.href = `/opl?Priority=${encodeURIComponent(bar.key)}`; },
+    });
+
+    // --- Chart 4: Deliverables Status Donut ---
+    const dCounts = { Completed: 0, "In Progress": 0, Delayed: 0 };
+    deliverables.forEach((r) => {
+      const s = (r.Status || "").toLowerCase();
+      if (s.includes("comp")) dCounts.Completed += 1;
+      else if (s.includes("delay")) dCounts.Delayed += 1;
+      else dCounts["In Progress"] += 1;
+    });
+    window.PMOCharts.renderDonutChart(document.getElementById("chartDeliverables"), [
+      { label: "Completed", key: "Completed", value: dCounts.Completed, color: "#16A34A" },
+      { label: "In Progress", key: "In Progress", value: dCounts["In Progress"], color: "#2563EB" },
+      { label: "Delayed", key: "Delayed", value: dCounts.Delayed, color: "#DC2626" },
+    ], {
+      centerLabel: "Total",
+      onSliceClick: (seg) => { window.location.href = `/deliverables?Status=${encodeURIComponent(seg.key)}`; },
+    });
+
+    // --- Mini Timeline Preview ---
+    renderMiniTimeline(projects);
+
+    // --- Upcoming Milestones & Custom Events ---
+    const msRows = [
+      ...DATA.milestone_markers.map((m) => ({ project: m.project, title: `${m.icon} ${m.title}`, date: m.date, status: m.status })),
+      ...DATA.custom_events.map((e) => ({ project: e.project, title: `${e.icon} ${e.title}`, date: e.start_date, status: e.status })),
+    ].sort((a, b) => (a.date || "").localeCompare(b.date || "")).slice(0, 6);
+
+    document.getElementById("summaryMilestonesBody").innerHTML = msRows.length
+      ? msRows.map((m) => `<tr><td><b>${window.PMO.escapeHtml(m.project)}</b></td><td>${window.PMO.escapeHtml(m.title)}</td><td>${window.PMO.escapeHtml(m.date)}</td><td><span class="badge ${window.PMO.badgeClass(m.status)}">${window.PMO.escapeHtml(m.status)}</span></td></tr>`).join("")
+      : `<tr><td colspan="4" class="empty-state">No milestones yet. <a href="/timeline" style="color:var(--brand-primary)">Add on Timeline →</a></td></tr>`;
+
+    // --- 4 Compact Summary Tables ---
+    document.getElementById("summaryOplBody").innerHTML = opls.length
+      ? opls.slice(0, 5).map((r) => `<tr><td><b>${window.PMO.escapeHtml(r.Model)}</b></td><td><span class="badge ${window.PMO.badgeClass(r.Priority)}">${window.PMO.escapeHtml(r.Priority)}</span></td><td>${window.PMO.escapeHtml(r["Issue/Content/info"] || r.Item)}</td><td>${window.PMO.escapeHtml(r["Responsible Person-1"])}</td><td><span class="badge ${window.PMO.badgeClass(r.Status)}">${window.PMO.escapeHtml(r.Status)}</span></td></tr>`).join("")
+      : `<tr><td colspan="5" class="empty-state">No OPL records found.</td></tr>`;
+
+    document.getElementById("summaryActionBody").innerHTML = actions.length
+      ? actions.slice(0, 5).map((r) => `<tr><td><b>${window.PMO.escapeHtml(r["Action ID"])}</b></td><td>${window.PMO.escapeHtml(r["Action Item"])}</td><td>${window.PMO.escapeHtml(r.Owner)}</td><td>${window.PMO.escapeHtml(r["Due Date"])}</td><td><span class="badge ${window.PMO.badgeClass(r.Status)}">${window.PMO.escapeHtml(r.Status)}</span></td></tr>`).join("")
+      : `<tr><td colspan="5" class="empty-state">No actions logged yet. <a href="/actions" style="color:var(--brand-primary)">+ Add Action</a></td></tr>`;
+
+    document.getElementById("summaryRiskBody").innerHTML = risks.length
+      ? risks.slice(0, 5).map((r) => `<tr><td><b>${window.PMO.escapeHtml(r["Risk ID"])}</b></td><td>${window.PMO.escapeHtml(r["Risk Description"])}</td><td><span class="badge ${window.PMO.badgeClass(r.Impact)}">${window.PMO.escapeHtml(r.Impact)}</span></td><td>${window.PMO.escapeHtml(r.Owner)}</td><td><span class="badge ${window.PMO.badgeClass(r.Status)}">${window.PMO.escapeHtml(r.Status)}</span></td></tr>`).join("")
+      : `<tr><td colspan="5" class="empty-state">No risks logged yet. <a href="/risks" style="color:var(--brand-primary)">+ Add Risk</a></td></tr>`;
+
+    document.getElementById("summaryContractBody").innerHTML = contracts.length
+      ? contracts.slice(0, 5).map((r) => `<tr><td><b>${window.PMO.escapeHtml(r["Contract ID"])}</b></td><td>${window.PMO.escapeHtml(r.Supplier)}</td><td>${window.PMO.escapeHtml(r.Scope)}</td><td>${window.PMO.escapeHtml(r["Target Date"])}</td><td><span class="badge ${window.PMO.badgeClass(r.Status)}">${window.PMO.escapeHtml(r.Status)}</span></td></tr>`).join("")
+      : `<tr><td colspan="5" class="empty-state">No contracts logged yet. <a href="/contracts" style="color:var(--brand-primary)">+ Add Contract</a></td></tr>`;
+  }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    initFilters();
+    renderDashboard();
+  });
+})();
+</script>
+{% endblock %}

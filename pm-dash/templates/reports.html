@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}Reports & Export{% endblock %}
+{% block page_title %}Executive Reports & Data Export{% endblock %}
+{% block page_subtitle %}Print a clean executive briefing or download any tracker as CSV{% endblock %}
+
+{% block content %}
+<div class="filter-bar no-print">
+  <div style="display:flex; flex-wrap:wrap; gap:8px;">
+    <button class="btn btn-primary" onclick="window.print()">🖨️ Print / Save PDF Brief</button>
+    {% for slug, cfg in trackers.items() %}
+    <a class="btn btn-sm" href="/api/export/{{ slug }}.csv">⬇️ {{ cfg.sheet_name }}.csv</a>
+    {% endfor %}
+  </div>
+</div>
+
+<section class="card" style="margin-bottom:18px;">
+  <div class="card-header">
+    <h2 class="card-title">Program Portfolio Snapshot</h2>
+    <span class="card-subtitle">Workbook: {{ file_meta.filename }} • Updated {{ file_meta.last_updated }}</span>
+  </div>
+  <div class="card-body compact table-scroll">
+    <table class="data-table">
+      <thead>
+        <tr><th>Project ID</th><th>Model</th><th>Vehicle Type</th><th>Destination</th><th>Transmission</th><th>Engine</th><th>Status</th></tr>
+      </thead>
+      <tbody>
+        {% for p in dashboard_data.projects %}
+        <tr>
+          <td><strong>{{ p.project_id }}</strong></td>
+          <td>{{ p.model }}</td>
+          <td>{{ p.vehicle_type }}</td>
+          <td>{{ p.destination }}</td>
+          <td>{{ p.transmission }}</td>
+          <td>{{ p.engine }}</td>
+          <td><span class="badge badge-slate">{{ p.status }}</span></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<div class="grid-2col">
+  <section class="card">
+    <div class="card-header"><h2 class="card-title">Custom Timeline Events ({{ dashboard_data.custom_events | length }})</h2></div>
+    <div class="card-body compact table-scroll">
+      <table class="data-table compact">
+        <thead><tr><th>Event</th><th>Project</th><th>Start</th><th>End</th><th>Status</th></tr></thead>
+        <tbody>
+          {% for e in dashboard_data.custom_events %}
+          <tr><td>{{ e.icon }} {{ e.title }}</td><td>{{ e.project }}</td><td>{{ e.start_date }}</td><td>{{ e.end_date or '—' }}</td><td>{{ e.status }}</td></tr>
+          {% else %}
+          <tr><td colspan="5" class="empty-state">No custom events.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-header"><h2 class="card-title">Milestone Markers ({{ dashboard_data.milestone_markers | length }})</h2></div>
+    <div class="card-body compact table-scroll">
+      <table class="data-table compact">
+        <thead><tr><th>Milestone</th><th>Project</th><th>Date</th><th>Status</th></tr></thead>
+        <tbody>
+          {% for m in dashboard_data.milestone_markers %}
+          <tr><td>{{ m.icon }} {{ m.title }}</td><td>{{ m.project }}</td><td>{{ m.date }}</td><td>{{ m.status }}</td></tr>
+          {% else %}
+          <tr><td colspan="4" class="empty-state">No milestone markers.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+{% endblock %}

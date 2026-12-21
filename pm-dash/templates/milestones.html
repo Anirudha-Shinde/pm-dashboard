@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% block title %}Milestones{% endblock %}
+{% block page_title %}Milestone Matrix & Program Gates{% endblock %}
+{% block page_subtitle %}Inline-editable Milestone sheet from Excel plus custom timeline milestone markers{% endblock %}
+
+{% block content %}
+<div class="grid-golden-split">
+  <!-- Left (1.618fr): Editable Excel Milestone Matrix -->
+  <section class="card">
+    <div class="card-header">
+      <h2 class="card-title">Excel Milestone Matrix <span class="card-subtitle">Click any cell to edit & press Enter to save</span></h2>
+      <input type="text" id="msSearchInput" class="btn btn-sm" style="text-align:left; width:190px;" placeholder="Filter milestone items...">
+    </div>
+    <div class="card-body compact table-scroll">
+      <table class="data-table compact" id="milestoneMatrixTable">
+        <thead>
+          <tr>
+            {% for col in matrix.columns %}
+            <th>{{ col }}</th>
+            {% endfor %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in matrix.rows %}
+          <tr>
+            {% for col in matrix.columns %}
+              {% if loop.first %}
+              <td style="font-weight:600;">{{ row[col] }}</td>
+              {% else %}
+              <td>
+                <input type="text"
+                       class="ms-cell-input"
+                       data-row="{{ row._row_num }}"
+                       data-col="{{ col }}"
+                       value="{{ row[col] }}"
+                       placeholder="YYYY-MM-DD / status"
+                       style="width:100%; min-width:110px; padding:4px 7px; border:1px solid transparent; border-radius:4px; background:transparent;">
+              </td>
+              {% endif %}
+            {% endfor %}
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Right (1fr): Custom Milestone Markers -->
+  <section class="card">
+    <div class="card-header">
+      <h2 class="card-title">Timeline Milestone Markers</h2>
+      <a class="btn btn-primary btn-sm" href="{{ url_for('timeline') }}">Manage on Timeline →</a>
+    </div>
+    <div class="card-body compact">
+      {% if markers %}
+      <table class="data-table compact">
+        <thead><tr><th>Milestone</th><th>Project</th><th>Date</th><th>Status</th></tr></thead>
+        <tbody>
+          {% for m in markers %}
+          <tr>
+            <td><strong>{{ m.icon }} {{ m.title }}</strong></td>
+            <td>{{ m.project }}</td>
+            <td>{{ m.date }}</td>
+            <td><span class="badge badge-amber">{{ m.status }}</span></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <div class="empty-state">
+        <strong>No milestone markers yet</strong>
+        Open the <a href="{{ url_for('timeline') }}" style="color:var(--brand-primary)">Project Timeline</a> to drop milestone flags on any date.
+      </div>
+      {% endif %}
+    </div>
+  </section>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  // Highlight cell on focus and save on change/blur
+  document.querySelectorAll(".ms-cell-input").forEach((inp) => {
+    inp.addEventListener("focus", () => {
+      inp.style.borderColor = "var(--brand-primary)";
+      inp.style.background = "var(--bg-surface-subtle)";
+    });
+    inp.addEventListener("blur", () => {
+      inp.style.borderColor = "transparent";
+      inp.style.background = "transparent";
+    });
+    inp.addEventListener("change", async () => {
+      const res = await fetch("/api/milestones/cell", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          row_num: Number(inp.dataset.row),
+          model_col: inp.dataset.col,
+          value: inp.value.trim(),
+        }),
+      });
+      const json = await res.json();
+      if (json.ok) window.PMO.showToast("Milestone cell saved to Excel", "success");
+    });
+  });
+
+  // Search filter
+  const filterMatrix = (q) => {
+    const term = q.toLowerCase();
+    document.querySelectorAll("#milestoneMatrixTable tbody tr").forEach((tr) => {
+      tr.style.display = tr.textContent.toLowerCase().includes(term) ? "" : "none";
+    });
+  };
+  document.getElementById("msSearchInput")?.addEventListener("input", (e) => filterMatrix(e.target.value));
+  window.addEventListener("pmo:globalsearch", (e) => filterMatrix(e.detail.query));
+});
+</script>
+{% endblock %}

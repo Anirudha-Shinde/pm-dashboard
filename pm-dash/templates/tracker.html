@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block title %}{{ config.title }}{% endblock %}
+{% block page_title %}{{ config.title }}{% endblock %}
+{% block page_subtitle %}{{ config.subtitle }}{% endblock %}
+
+{% block content %}
+<!-- Filter, Search, Customize Fields & Add Record Toolbar -->
+<section class="filter-bar" id="trackerFiltersHost"></section>
+
+<!-- Main Interactive Data Table -->
+<section class="card">
+  <div class="card-header">
+    <h2 class="card-title">
+      {{ config.sheet_name }}
+      <span class="badge badge-slate" id="trackerRowCount">0 records</span>
+    </h2>
+    <span class="card-subtitle">Click any column header to sort • Changes save directly to Excel</span>
+  </div>
+  <div class="card-body compact table-scroll">
+    <table class="data-table">
+      <thead id="trackerTableHead"></thead>
+      <tbody id="trackerTableBody"></tbody>
+    </table>
+  </div>
+</section>
+
+<!-- Modal: Add / Edit Record -->
+<div class="modal-backdrop" id="trackerRowModal">
+  <div class="modal-panel">
+    <div class="modal-header">
+      <h3 id="trackerRowModalTitle">Add Record</h3>
+      <button class="btn btn-sm" onclick="window.PMO.closeModal('trackerRowModal')">✕</button>
+    </div>
+    <form id="trackerRowForm">
+      <div class="modal-body">
+        <div class="form-grid" id="trackerRowFormFields"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn" onclick="window.PMO.closeModal('trackerRowModal')">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save to Excel</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Modal: Customize Fields (Toggle Visibility / Add or Remove Excel Columns) -->
+<div class="modal-backdrop" id="fieldsModal">
+  <div class="modal-panel">
+    <div class="modal-header">
+      <h3>Customize Fields — {{ config.sheet_name }}</h3>
+      <button class="btn btn-sm" onclick="window.PMO.closeModal('fieldsModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div>
+        <strong style="font-size:12.5px; display:block; margin-bottom:8px;">Visible Fields (check to show/hide, or remove column from Excel)</strong>
+        <div id="fieldsToggleList" style="display:flex; flex-direction:column; gap:6px;"></div>
+      </div>
+
+      <form id="addFieldForm" style="border-top:1px solid var(--border-color); padding-top:14px;">
+        <strong style="font-size:12.5px; display:block; margin-bottom:8px;">Add New Custom Field (writes a new column to Excel)</strong>
+        <div class="form-grid">
+          <div class="form-field">
+            <label>Field / Column Name *</label>
+            <input type="text" name="column_name" required placeholder="e.g., Supplier Contact, Cost Impact">
+          </div>
+          <div class="form-field">
+            <label>Default Value (optional)</label>
+            <input type="text" name="default_value" placeholder="e.g., TBD">
+          </div>
+        </div>
+        <div style="margin-top:10px; text-align:right;">
+          <button type="submit" class="btn btn-primary btn-sm">+ Add Field to Sheet</button>
+        </div>
+      </form>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn" onclick="window.PMO.closeModal('fieldsModal')">Done</button>
+    </div>
+  </div>
+</div>
+
+<script id="trackerBootData" type="application/json">{{ {"config": config, "sheet_data": sheet_data, "dropdowns": dropdowns} | tojson }}</script>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/tracker.js') }}"></script>
+{% endblock %}
